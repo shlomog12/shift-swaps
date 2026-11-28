@@ -271,10 +271,11 @@ Done in code, waiting for steps in Supabase. Order matters: database first, then
 - [x] (applied) **Simpler paid swaps (task 80)**: SQL Editor → run all of
       `supabase/migrations/20261214000000_simple_paid_swaps.sql`. Until then approving a paid swap still
       records a payment and sends "pay" / "received" notices, which the app no longer shows.
-- [ ] **Google Calendar sync (task 94)**: Google Cloud Console → the luach-il project → APIs & Services →
-      Credentials → the OAuth 2.0 Client ID → Authorized JavaScript origins → add `https://shlomog12.github.io`
-      → Save (takes a few minutes). The Calendar API and the `calendar.events` scope are already set up there for
-      luach-il. To use another client later: GitHub variable `VITE_GOOGLE_CLIENT_ID`.
+- [ ] **Google Calendar sync (task 94)**, in the app's own Google Cloud project (OAuth client "Shift Swaps",
+      `268365983604-…`, now in the code): (1) the client's Authorized JavaScript origins include
+      `https://shlomog12.github.io`; (2) APIs & Services → Library → Google Calendar API → Enable; (3) OAuth
+      consent screen / Google Auth Platform → Data Access → add the `.../auth/calendar.events` scope. Until the
+      app is verified for that scope, users see "Google hasn't verified this app" (Advanced → continue).
 - [x] (applied) **Accepting for names without an account (task 89)**: SQL Editor → run all of
       `supabase/migrations/20261217000000_accept_for_unregistered.sql`.
 - [x] (applied) **Act for names without an account (task 86)**: SQL Editor → run all of

@@ -10,10 +10,14 @@
 import { SLOT_HOURS, nightLabel } from './dates';
 import type { Shift, Slot } from './types';
 
-/** The OAuth client of the Google Cloud project (public by design; the origin must be authorised there). */
+/**
+ * The OAuth client of the app's own Google Cloud project ("Shift Swaps"). Public by design; its Authorized
+ * JavaScript origins must include the app's origin, and the project needs the Calendar API and the
+ * calendar.events scope on its consent screen. VITE_GOOGLE_CLIENT_ID overrides it.
+ */
 export const GOOGLE_CLIENT_ID =
   (import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined) ||
-  '964103737504-s8r1hp6o18plebl7nsh26u8okkb2hauo.apps.googleusercontent.com';
+  '268365983604-fp0smjppmcr4cupe8uaj6e7092k6ng20.apps.googleusercontent.com';
 const SCOPE = 'https://www.googleapis.com/auth/calendar.events';
 const API = 'https://www.googleapis.com/calendar/v3/calendars/primary/events';
 const APP_TAG = 'shift-swaps';
