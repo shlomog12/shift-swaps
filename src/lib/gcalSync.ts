@@ -126,6 +126,11 @@ export function setSyncEnabled(on: boolean) {
   }
 }
 
+/** Whether the shift's event has not ended yet (Israel time). */
+export function notEnded(e: ShiftEvent, now = new Date()): boolean {
+  return e.end > israelLocal(now.toISOString());
+}
+
 /** What one shift looks like in the calendar. */
 export interface ShiftEvent {
   key: string; // "2026-12-02_1"
@@ -203,13 +208,15 @@ const body = (e: ShiftEvent) =>
   });
 
 /**
- * Makes the calendar hold exactly my upcoming shifts (from `from` on): adds new ones, updates changed ones
- * (e.g. a swap request opened or closed) and removes ones that are no longer mine. Past events stay.
+ * Makes the calendar hold exactly my shifts that have not ended: adds new ones, restores edited ones (e.g. a
+ * swap request opened or closed, or an event changed by hand) and removes ones that are no longer mine.
+ * Past events stay.
  */
-export async function syncShifts(token: string, mine: ShiftEvent[], from: string): Promise<{ added: number; changed: number; removed: number }> {
+export async function syncShifts(token: string, mine: ShiftEvent[]): Promise<{ added: number; changed: number; removed: number }> {
+  // Only events that have not ended: past shifts stay in the calendar as they were.
   const params = new URLSearchParams({
     privateExtendedProperty: `app=${APP_TAG}`,
-    timeMin: `${from}T00:00:00+03:00`,
+    timeMin: new Date().toISOString(),
     singleEvents: 'true',
     maxResults: '2500',
     showDeleted: 'false',
@@ -232,9 +239,9 @@ export async function syncShifts(token: string, mine: ShiftEvent[], from: string
   return { added: add.length, changed: change.length, removed: remove.length };
 }
 
-/** Removes every event the app put in the calendar from `from` on (when turning the sync off). */
-export async function removeAll(token: string, from: string): Promise<number> {
-  const { removed } = await syncShifts(token, [], from);
+/** Removes every event the app put in the calendar that has not ended yet (when turning the sync off). */
+export async function removeAll(token: string): Promise<number> {
+  const { removed } = await syncShifts(token, []);
   return removed;
 }
 
@@ -254,4 +261,47 @@ export function israelLocal(dateTime: string | undefined): string {
   if (!dateTime) return '';
   const at = new Date(dateTime);
   return Number.isNaN(at.getTime()) ? '' : ISRAEL.format(at).replace(' ', 'T');
+}
+
+// ---- Server sync (the gcal edge function): works also while the app is closed ----
+
+interface CodeClient {
+  requestCode: () => void;
+}
+
+/**
+ * Asks Google for a one-time code (popup; must run from a tap) and hands it to the server, which keeps a
+ * long-lived permission and syncs from then on. Returns 'retry' when Google gave no long-lived permission
+ * (access granted earlier without one): the server withdrew it, so one more tap asks again.
+ */
+export async function connectServer(callFunction: (body: object) => Promise<{ ok?: boolean; error?: string }>): Promise<'ok' | 'retry'> {
+  await loadGis();
+  const oauth2 = window.google!.accounts.oauth2 as unknown as {
+    initCodeClient: (config: {
+      client_id: string;
+      scope: string;
+      ux_mode: 'popup';
+      callback: (resp: { code?: string; error?: string }) => void;
+      error_callback?: (err: unknown) => void;
+    }) => CodeClient;
+  };
+  const code = await new Promise<string>((resolve, reject) => {
+    oauth2
+      .initCodeClient({
+        client_id: GOOGLE_CLIENT_ID,
+        scope: SCOPE,
+        ux_mode: 'popup',
+        callback: (resp) => (resp.code ? resolve(resp.code) : reject(new Error('החיבור לגוגל לא אושר.'))),
+        error_callback: () => reject(new Error('החלון של גוגל נסגר לפני האישור.')),
+      })
+      .requestCode();
+  });
+  const result = await callFunction({ action: 'connect', code });
+  if (result.error === 'no_refresh_token') return 'retry';
+  if (result.error === 'scope_missing') throw new Error('צריך לסמן בחלון של גוגל את ההרשאה לאירועים ביומן.');
+  if (result.error === 'server_not_configured') throw new Error('הסנכרון בשרת עוד לא הוגדר (חסר GOOGLE_CLIENT_SECRET).');
+  if (result.error) throw new Error(result.error);
+  // The server syncs from now on; the browser sync would only duplicate its work.
+  setSyncEnabled(false);
+  return 'ok';
 }

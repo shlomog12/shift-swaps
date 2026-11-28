@@ -176,6 +176,12 @@ Second review (after the paid swaps, notifications, phones and act-as work):
     (feed) stays for iPhone and other calendars, with a note that Google refreshes it only every few hours.
     One way only: the calendar is for viewing. Nothing edited there changes a shift; at the next sync the app
     puts back any event that was edited (text or time) or deleted, and each event says so.
+95. Google Calendar sync from the server, so the calendar follows shifts also while the app is closed: the user
+    connects once (Google code popup); the `gcal` edge function keeps a refresh token in `gcal_links` (service
+    role only) and syncs within seconds of any change to that person's shifts (a trigger on shifts queues one
+    sync per person in `gcal_outbox`, a pg_net trigger calls the function). "Sync now" and "disconnect" (revokes
+    at Google, optionally removes the events). Until set up, the browser sync of task 94 is used. Shifts in
+    progress stay in the calendar; only events that have not ended are touched.
 68. Shift sheet, admin edit: "בלוח המקורי: X" when the current assignee differs, with "החזרה למקורי".
 69. The reminder time (20:00 in winter, 21:00 in summer, from the 18:00 UTC job) in the profile and the
     notifications offer; a toast when reminders are turned on or off.
@@ -271,6 +277,14 @@ Done in code, waiting for steps in Supabase. Order matters: database first, then
 - [x] (applied) **Simpler paid swaps (task 80)**: SQL Editor → run all of
       `supabase/migrations/20261214000000_simple_paid_swaps.sql`. Until then approving a paid swap still
       records a payment and sends "pay" / "received" notices, which the app no longer shows.
+- [ ] **Google Calendar sync from the server (task 95)**, after task 94's Google setup:
+      (1) SQL Editor → run all of `supabase/migrations/20261218000000_gcal_server_sync.sql`.
+      (2) Google Cloud → Credentials → "Shift Swaps" → copy the **Client secret**; Supabase → Edge Functions →
+          Secrets → add `GOOGLE_CLIENT_SECRET` with it (never paste it anywhere else).
+      (3) Edge Functions → Deploy a new function → Via Editor → name `gcal` → paste `supabase/dashboard/gcal.ts`
+          → Deploy → turn off "Enforce JWT verification" (the function checks the login itself).
+      (4) SQL Editor → run `supabase/dashboard/gcal-outbox-trigger.sql` with PROJECT_REF replaced.
+      (5) App → profile → "סנכרון ליומן גוגל" → connect.
 - [ ] **Google Calendar sync (task 94)**, in the app's own Google Cloud project (OAuth client "Shift Swaps",
       `268365983604-…`, now in the code): (1) the client's Authorized JavaScript origins include
       `https://shlomog12.github.io`; (2) APIs & Services → Library → Google Calendar API → Enable; (3) OAuth

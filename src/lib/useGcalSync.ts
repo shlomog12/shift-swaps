@@ -1,6 +1,5 @@
 import { useEffect, useSyncExternalStore } from 'react';
-import { hasStarted, israelToday } from './dates';
-import { requestToken, shiftEvent, syncEnabled, syncShifts, validToken } from './gcalSync';
+import { notEnded, requestToken, shiftEvent, syncEnabled, syncShifts, validToken } from './gcalSync';
 import { appLink } from './share';
 import type { Shift } from './types';
 
@@ -62,14 +61,14 @@ export async function syncNow(force = true): Promise<void> {
 async function runOnce(force: boolean) {
   const { shifts, isMine, active } = current;
   if (!active || !syncEnabled() || !shifts) return;
-  const mine = shifts.filter((s) => isMine(s.assignee) && !hasStarted(s.night, s.slot));
-  const events = mine.map((s) => shiftEvent(s, appLink()));
+  // Every shift of mine that has not ended (one in progress stays in the calendar).
+  const events = shifts.filter((s) => isMine(s.assignee)).map((s) => shiftEvent(s, appLink())).filter((e) => notEnded(e));
   const signature = JSON.stringify(events.map((e) => [e.key, e.summary]));
   if (!force && signature === lastSignature && status.state === 'synced') return;
   setSyncStatus({ state: 'working' });
   try {
     const token = validToken() ?? (await requestToken(false));
-    const result = await syncShifts(token, events, israelToday());
+    const result = await syncShifts(token, events);
     lastSignature = signature;
     setSyncStatus({ state: 'synced', at: Date.now(), changes: result.added + result.changed + result.removed });
   } catch (e) {

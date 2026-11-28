@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { israelLocal, planSync, shiftEvent } from './gcalSync';
+import { israelLocal, notEnded, planSync, shiftEvent } from './gcalSync';
 import type { Shift } from './types';
 
 const shift = (night: string, slot: 1 | 2, swap = false): Shift =>
@@ -56,5 +56,13 @@ describe('planSync, edits in the calendar', () => {
   it('adds back an event that was deleted', () => {
     const e = shiftEvent(shift('2026-12-02', 1), 'l');
     expect(planSync([], [e]).add).toHaveLength(1);
+  });
+});
+
+describe('notEnded', () => {
+  it('keeps a shift in progress and drops one that ended', () => {
+    const e = shiftEvent(shift('2026-12-02', 1), 'l'); // 00:00-03:00 Israel = 22:00-01:00 UTC
+    expect(notEnded(e, new Date('2026-12-01T23:00:00Z'))).toBe(true); // 01:00 in Israel, in progress
+    expect(notEnded(e, new Date('2026-12-02T01:30:00Z'))).toBe(false); // 03:30 in Israel, over
   });
 });

@@ -642,4 +642,31 @@ select test.eq((select assignee from public.shifts where night = :'p4' and slot 
                'accepted request goes to the name');
 reset role;
 
+-- Google Calendar from the server: a change to a shift queues one sync per connected person; the tokens are
+-- out of everyone's reach; the status is readable by its owner.
+reset role;
+insert into public.gcal_links (user_id, refresh_token, google_email)
+values ('00000000-0000-0000-0000-00000000000c', 'secret-refresh', 'c@gmail.example');
+select (f1 + 68)::text as g1 from test.d \gset
+set role authenticated;
+select test.as_user('00000000-0000-0000-0000-00000000000a');
+select public.admin_import(jsonb_build_array(jsonb_build_object('night', :'g1', 'slot1', :'c_name', 'slot2', :'b_name')));
+select public.admin_set_assignee(:'g1', 2::smallint, :'c_name');
+reset role;
+select test.eq((select count(*) from public.gcal_outbox where user_id = '00000000-0000-0000-0000-00000000000c'
+                and started_at is null), 1::bigint, 'one waiting sync per person');
+select test.eq((select count(*) from public.gcal_outbox where user_id = '00000000-0000-0000-0000-00000000000b'),
+               0::bigint, 'nothing for people who did not connect');
+set role authenticated;
+select test.as_user('00000000-0000-0000-0000-00000000000c');
+select test.eq((select connected from public.my_gcal_status()), true, 'status: connected');
+select test.eq((select google_email from public.my_gcal_status()), 'c@gmail.example', 'status: which account');
+select test.expect_error('select * from public.gcal_links', 'permission denied');
+select test.expect_error('select * from public.gcal_outbox', 'permission denied');
+select test.as_user('00000000-0000-0000-0000-00000000000b');
+select test.eq((select connected from public.my_gcal_status()), false, 'status: not connected');
+select test.expect_error(format('select * from public.gcal_user_shifts(%L)', '00000000-0000-0000-0000-00000000000c'),
+                         'permission denied');
+reset role;
+
 \echo 'All rule tests passed.'

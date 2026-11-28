@@ -1,14 +1,132 @@
 import { useEffect, useState } from 'react';
-import { israelToday } from '../lib/dates';
-import { loadGis, removeAll, requestToken, setSyncEnabled, syncEnabled, validToken } from '../lib/gcalSync';
+import { api } from '../lib/api';
+import { connectServer, loadGis, removeAll, requestToken, setSyncEnabled, syncEnabled, validToken } from '../lib/gcalSync';
+import { useQuery, useRefresh } from '../lib/hooks';
 import { setSyncStatus, syncNow, useSyncStatus } from '../lib/useGcalSync';
 import { useFeedback } from './Feedback';
 import { CalendarIcon } from './Icons';
 
 const time = (at: number) => new Date(at).toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' });
 
-/** Profile: my shifts straight into my Google Calendar, kept up to date by the app (no subscription delay). */
+/**
+ * Profile: my shifts straight into my Google Calendar. With the server sync set up (the gcal function and its
+ * migration), the server keeps the calendar up to date also while the app is closed; before that, the browser
+ * does it while the app is open.
+ */
 export function GcalSyncSection() {
+  const server = useQuery(api.myGcalStatus, []);
+  if (server.loading && server.data === undefined) return null;
+  return server.data ? <ServerGcalSync status={server.data} /> : <BrowserGcalSync />;
+}
+
+type ServerStatus = NonNullable<Awaited<ReturnType<typeof api.myGcalStatus>>>;
+
+const dateTime = (iso: string) =>
+  new Date(iso).toLocaleString('he-IL', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' });
+
+function ServerGcalSync({ status }: { status: ServerStatus }) {
+  const { confirm, toast } = useFeedback();
+  const { refresh } = useRefresh();
+  const [busy, setBusy] = useState(false);
+  const revoked = status.last_error === 'revoked';
+
+  useEffect(() => {
+    loadGis().catch(() => undefined);
+  }, []);
+
+  async function work(task: () => Promise<void>) {
+    setBusy(true);
+    try {
+      await task();
+    } catch (e) {
+      toast((e as Error).message, 'error');
+    } finally {
+      setBusy(false);
+      refresh();
+    }
+  }
+
+  const connect = () =>
+    work(async () => {
+      const result = await connectServer(api.gcal);
+      if (result === 'retry') toast('גוגל צריך אישור נוסף. לוחצים שוב על "חיבור ליומן גוגל" ומאשרים.', 'info');
+      else toast('מחובר. היומן יתעדכן מעכשיו גם כשהאפליקציה סגורה');
+    });
+
+  const syncNowServer = () =>
+    work(async () => {
+      const r = await api.gcal({ action: 'sync' });
+      if (r.error) throw new Error(r.error === 'revoked' ? 'הגישה לגוגל בוטלה. צריך להתחבר מחדש.' : r.error);
+      toast(r.changes ? `היומן עודכן (${r.changes} שינויים)` : 'היומן כבר מעודכן');
+    });
+
+  const disconnect = () =>
+    work(async () => {
+      const removeEvents = await confirm({
+        title: 'לנתק את היומן?',
+        message: 'האפליקציה תפסיק לעדכן את היומן, וההרשאה תבוטל גם אצל גוגל. אפשר גם להסיר מהיומן את המשמרות הקרובות.',
+        confirmLabel: 'לנתק ולהסיר מהיומן',
+        cancelLabel: 'לנתק ולהשאיר ביומן',
+      });
+      const r = await api.gcal({ action: 'disconnect', removeEvents });
+      if (r.error) throw new Error(r.error);
+      toast(removeEvents && r.removed ? `נותק. ${r.removed} משמרות הוסרו מהיומן` : 'היומן נותק');
+    });
+
+  return (
+    <section className="profile-section">
+      <h3>סנכרון ליומן גוגל</h3>
+      {!status.connected ? (
+        <>
+          <p className="muted small">
+            המשמרות שלך נכנסות ישירות ליומן הגוגל שלך ומתעדכנות תוך שניות מכל שינוי, גם כשהאפליקציה סגורה (למשל
+            כשמנהל משבץ אותך או כשמישהו מאשר חילוף איתך). ההרשאה נשמרת בשרת, סגורה לכולם, ואפשר לנתק בכל רגע.
+          </p>
+          {syncEnabled() && (
+            <p className="small warning-note">
+              כרגע היומן מתעדכן רק כשהאפליקציה פתוחה. כדי שיתעדכן גם כשהיא סגורה, מתחברים כאן מחדש.
+            </p>
+          )}
+          <button className="primary" disabled={busy} onClick={connect}>
+            <CalendarIcon size={18} /> חיבור ליומן גוגל
+          </button>
+        </>
+      ) : (
+        <>
+          <p className={revoked || status.last_error ? 'small' : 'success small'}>
+            מחובר{status.google_email ? <> ל־<span className="ltr-inline">{status.google_email}</span></> : ''}.
+            {status.last_sync_at && ` עודכן לאחרונה ב־${dateTime(status.last_sync_at)}.`}
+          </p>
+          {revoked && (
+            <p className="warning-note small">הגישה ליומן בוטלה בחשבון הגוגל. כדי להמשיך לסנכרן צריך להתחבר מחדש.</p>
+          )}
+          {status.last_error && !revoked && <p className="error small">הסנכרון האחרון נכשל: {status.last_error}</p>}
+          <div className="row wrap">
+            {revoked ? (
+              <button className="primary small" disabled={busy} onClick={connect}>
+                התחברות מחדש לגוגל
+              </button>
+            ) : (
+              <button className="small" disabled={busy} onClick={syncNowServer}>
+                סנכרון עכשיו
+              </button>
+            )}
+            <button className="small" disabled={busy} onClick={disconnect}>
+              ניתוק
+            </button>
+          </div>
+        </>
+      )}
+      <p className="muted small">
+        רק לצפייה: את המשמרות משנים באפליקציה. שינוי או מחיקה של אירוע ביומן לא משנים את המשמרת, והאפליקציה מחזירה
+        את האירוע כמו שהוא. אם הוספת קודם את המשמרות כמנוי (היומן "שמירות"), כדאי להסיר אותו מגוגל.
+      </p>
+    </section>
+  );
+}
+
+/** Before the server sync is set up: the browser keeps the calendar up to date while the app is open. */
+function BrowserGcalSync() {
   const status = useSyncStatus();
   const { confirm, toast } = useFeedback();
   const [busy, setBusy] = useState(false);
@@ -44,7 +162,7 @@ export function GcalSyncSection() {
     try {
       if (removeToo) {
         const token = validToken() ?? (await requestToken(true));
-        const n = await removeAll(token, israelToday());
+        const n = await removeAll(token);
         toast(n === 1 ? 'משמרת אחת הוסרה מהיומן' : `${n} משמרות הוסרו מהיומן`);
       }
     } catch (e) {

@@ -146,6 +146,23 @@ export const api = {
       () => null,
     ),
   adminSetSupport: (userId: string | null) => call('admin_set_support', { p_user_id: userId }),
+  // Google Calendar sync from the server; null before that migration (the browser sync is used then).
+  myGcalStatus: () =>
+    call<{ connected: boolean; google_email: string | null; last_sync_at: string | null; last_error: string | null }[]>(
+      'my_gcal_status',
+    ).then((rows) => rows[0] ?? null, () => null),
+  /** Calls the gcal edge function with the user's session. */
+  gcal: async (body: object): Promise<{ ok?: boolean; error?: string; changes?: number; removed?: number }> => {
+    const { data, error } = await supabase.functions.invoke('gcal', { body });
+    if (error) {
+      // The function answers errors as JSON too; read it when there is one.
+      const context = (error as { context?: Response }).context;
+      const parsed = context ? await context.json().catch(() => null) : null;
+      if (parsed?.error) return parsed;
+      throw new Error('שירות הסנכרון לא זמין כרגע. כדאי לנסות שוב מאוחר יותר.');
+    }
+    return data;
+  },
   memberPhones: () => call<{ name: string; phone: string }[]>('member_phones').catch(() => []),
   adminContacts: () => call<AdminContact[]>('admin_contacts'),
   myCalendarToken: () => call<string>('my_calendar_token'),
