@@ -619,4 +619,27 @@ select test.eq(public.admin_act_as(null), null::uuid, 'stop acting');
 select test.eq(public.my_act_as_name(), null::text, 'no longer acting for the name');
 reset role;
 
+-- An admin volunteers / offers for a name with no account; when the owner accepts, the shift goes to that
+-- name (not to the admin).
+reset role;
+select (f1 + 66)::text as p4 from test.d \gset
+set role authenticated;
+select test.as_user('00000000-0000-0000-0000-00000000000a');
+select public.admin_import(jsonb_build_array(jsonb_build_object('night', :'p4', 'slot1', :'b_name', 'slot2', :'b_name')));
+select test.as_user('00000000-0000-0000-0000-00000000000b');
+select public.request_swap(:'p4', 1::smallint);
+select test.as_user('00000000-0000-0000-0000-00000000000a');
+select public.admin_act_as_name('נועם חדש');
+select public.offer_swap(:'p4', 1::smallint) as unreg_offer \gset
+select public.send_swap_request(:'p4', 2::smallint) as unreg_req \gset
+select public.admin_act_as(null);
+select test.as_user('00000000-0000-0000-0000-00000000000b');
+select public.accept_offer(:unreg_offer);
+select test.eq((select assignee from public.shifts where night = :'p4' and slot = 1), 'נועם חדש',
+               'accepted offer goes to the name, not the admin');
+select public.accept_swap_request(:unreg_req);
+select test.eq((select assignee from public.shifts where night = :'p4' and slot = 2), 'נועם חדש',
+               'accepted request goes to the name');
+reset role;
+
 \echo 'All rule tests passed.'

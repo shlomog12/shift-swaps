@@ -147,6 +147,9 @@ Second review (after the paid swaps, notifications, phones and act-as work):
     right below as the choice changes, the choice kept for next time; a shift opened from it comes back to it.
 88. Sharing the roster moved to the top bar (WhatsApp icon beside the bell, on every screen): the coming week,
     this month or next month.
+89. Fix: accepting a volunteer offer an admin made for a name without an account gave the shift to the admin
+    (the name was read from the account); a direct swap offer made that way was refused as changed. The name
+    now comes from the offer itself.
 68. Shift sheet, admin edit: "בלוח המקורי: X" when the current assignee differs, with "החזרה למקורי".
 69. The reminder time (20:00 in winter, 21:00 in summer, from the 18:00 UTC job) in the profile and the
     notifications offer; a toast when reminders are turned on or off.
@@ -242,6 +245,8 @@ Done in code, waiting for steps in Supabase. Order matters: database first, then
 - [x] (applied) **Simpler paid swaps (task 80)**: SQL Editor → run all of
       `supabase/migrations/20261214000000_simple_paid_swaps.sql`. Until then approving a paid swap still
       records a payment and sends "pay" / "received" notices, which the app no longer shows.
+- [ ] **Accepting for names without an account (task 89)**: SQL Editor → run all of
+      `supabase/migrations/20261217000000_accept_for_unregistered.sql`.
 - [x] (applied) **Act for names without an account (task 86)**: SQL Editor → run all of
       `supabase/migrations/20261216000000_act_as_unregistered.sql`. Until then such a name is view only, as before.
 - [x] (applied, works in the app) **Technical support (task 79)**: SQL Editor → run all of `supabase/migrations/20261215000000_tech_support.sql`.
