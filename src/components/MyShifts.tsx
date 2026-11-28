@@ -21,8 +21,12 @@ const STATUS_TEXT: Record<SwapOffer['status'], string> = {
 export function MyShifts() {
   const me = useMe();
   const shifts = useRoster().upcoming;
-  const offers = useQuery(() => loadMyOffers(me.profile.id), [me.profile.id]);
-  const sent = useQuery(() => loadSentRequests(me.profile.id), [me.profile.id]);
+  // Loaded by account and kept to this name (while acting for a name with no account, the admin's account
+  // also holds the admin's own).
+  const offersQuery = useQuery(() => loadMyOffers(me.ownId), [me.ownId]);
+  const sentQuery = useQuery(() => loadSentRequests(me.ownId), [me.ownId]);
+  const offers = { ...offersQuery, data: offersQuery.data?.filter((o) => me.ownsRecord(o.volunteer_id, o.volunteer)) };
+  const sent = { ...sentQuery, data: sentQuery.data?.filter((r) => me.ownsRecord(r.requester_id, r.requester)) };
   const { busy, error, run } = useAction();
   const { confirm, toast } = useFeedback();
 

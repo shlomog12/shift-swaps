@@ -96,6 +96,15 @@ export interface Me {
   readOnly: string | null;
   /** The roster name an admin is acting as or viewing; null for the signed-in user's own view. */
   actingFor: string | null;
+  /** Acting for a roster name with no account: actions run under the admin's account with that name. */
+  actingUnregistered: boolean;
+  /**
+   * Whether an offer or request record is this user's: made by this account in this name. (While acting for a
+   * name with no account, the admin's account also holds the admin's own records.)
+   */
+  ownsRecord: (accountId: string, name: string | null) => boolean;
+  /** The account id records are kept under (the admin's own while acting for a name with no account). */
+  ownId: string;
 }
 
 export const MeContext = createContext<Me | null>(null);

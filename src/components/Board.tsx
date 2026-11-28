@@ -91,7 +91,7 @@ export function Board() {
   const openVisible = showAllOpen ? open : open.filter((s) => s.night < cutoff);
   const openHidden = open.length - openVisible.length;
   const myOfferKeys = new Set(
-    (offers.data ?? []).filter((o) => o.volunteer_id === me.profile.id).map((o) => `${o.night}/${o.slot}`),
+    (offers.data ?? []).filter((o) => me.ownsRecord(o.volunteer_id, o.volunteer)).map((o) => `${o.night}/${o.slot}`),
   );
 
   function swapNote(s: Shift) {

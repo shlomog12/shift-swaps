@@ -134,7 +134,7 @@ export function ProfileSheet({ onClose, admin }: { onClose: () => void; admin?: 
         {/* While acting for someone, the calendar link would be theirs (and "new link" would break their
             subscription), and notifications belong to this device and account: both stay hidden. */}
         {!acting && me.profile.display_name && <CalendarFeedSection />}
-        {!me.readOnly && <MyPhoneSection />}
+        {!me.readOnly && !me.actingUnregistered && <MyPhoneSection />}
         {!acting && <PushSection />}
 
         <section className="profile-section">

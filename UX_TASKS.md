@@ -138,6 +138,11 @@ Second review (after the paid swaps, notifications, phones and act-as work):
 84. Anyone's shifts: "המשמרות של…" in the calendar toolbar (searchable names) and "כל המשמרות של X" in a
     shift sheet open that person's upcoming shifts by week, with a WhatsApp button.
 85. Paid swap quick amounts: ₪150 / 250 / 300 / 350 (default ₪250).
+86. Act as a user also for a roster name with no account: actions run under the admin's account with that
+    name and without admin rights (take, swap request, volunteer, offer, approve on their shifts); the history
+    shows "<admin> בשם <name>". Phone and notifications stay hidden then; the bar says the person is not in the
+    app yet. Once someone claims the name, acting for it uses their account. Their pending offers made this
+    way stay under the admin's account (an admin can withdraw them).
 68. Shift sheet, admin edit: "בלוח המקורי: X" when the current assignee differs, with "החזרה למקורי".
 69. The reminder time (20:00 in winter, 21:00 in summer, from the 18:00 UTC job) in the profile and the
     notifications offer; a toast when reminders are turned on or off.
@@ -233,6 +238,8 @@ Done in code, waiting for steps in Supabase. Order matters: database first, then
 - [x] (applied) **Simpler paid swaps (task 80)**: SQL Editor → run all of
       `supabase/migrations/20261214000000_simple_paid_swaps.sql`. Until then approving a paid swap still
       records a payment and sends "pay" / "received" notices, which the app no longer shows.
+- [ ] **Act for names without an account (task 86)**: SQL Editor → run all of
+      `supabase/migrations/20261216000000_act_as_unregistered.sql`. Until then such a name is view only, as before.
 - [x] (applied, works in the app) **Technical support (task 79)**: SQL Editor → run all of `supabase/migrations/20261215000000_tech_support.sql`.
       Then in the app: ניהול → משתמשים → your account → "הגדרה כתומך טכני", and make sure your profile has
       a phone ("מספר הטלפון שלי"). A `VITE_FEEDBACK_PHONE` GitHub variable is no longer used and can be deleted.

@@ -69,10 +69,10 @@ export function ShiftSheet({ target, onClose }: { target: ShiftKey; onClose: () 
   // A system admin has no roster name, so cannot take or swap shifts as a guard (only assign them).
   const named = Boolean(me.profile.display_name);
   const pending = (offers.data ?? []).filter((o) => o.status === 'pending');
-  const myOffer = pending.find((o) => o.volunteer_id === me.profile.id);
+  const myOffer = pending.find((o) => me.ownsRecord(o.volunteer_id, o.volunteer));
   const canDecide = mine || isAdmin;
   const pendingRequests = (requests.data ?? []).filter((r) => r.status === 'pending' && r.owner === s?.assignee);
-  const myRequest = pendingRequests.find((r) => r.requester_id === me.profile.id);
+  const myRequest = pendingRequests.find((r) => me.ownsRecord(r.requester_id, r.requester));
   // Decided offers and requests, newest first, as one history of the shift.
   const history = [
     ...(offers.data ?? [])

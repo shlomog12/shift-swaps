@@ -595,4 +595,28 @@ select public.admin_set_support(null);
 select test.eq((select count(*) from public.support_contact()), 0::bigint, 'cleared');
 reset role;
 
+-- Acting for a roster name with no account: actions carry the name, the history names the admin, no admin
+-- rights meanwhile, and names with an account or not on the roster are refused.
+reset role;
+select (f1 + 64)::text as p3 from test.d \gset
+set role authenticated;
+select test.as_user('00000000-0000-0000-0000-00000000000a');
+select public.admin_import(jsonb_build_array(jsonb_build_object('night', :'p3', 'slot1', 'נועם חדש', 'slot2', null)));
+select test.expect_error('select public.admin_act_as_name(''אין כזה שם'')', 'name_not_on_roster');
+select test.expect_error(format('select public.admin_act_as_name(%L)', :'c_name'), 'name_has_account');
+select test.eq(public.admin_act_as_name('נועם חדש'), 'נועם חדש', 'acting for an unclaimed name');
+select test.eq(public.my_act_as_name(), 'נועם חדש', 'the name is readable');
+select test.eq(public.my_act_as(), null::uuid, 'no account to act as');
+select test.expect_error('select public.admin_set_plan(''[]'')', 'admin_only');
+select public.take_shift(:'p3', 2::smallint);
+select test.eq((select assignee from public.shifts where night = :'p3' and slot = 2), 'נועם חדש', 'taken in the name');
+select test.eq((select actor_name || '/' || by_id::text from public.audit_log where action = 'take'
+                and night = :'p3' order by id desc limit 1),
+               'נועם חדש/00000000-0000-0000-0000-00000000000a', 'history names the admin beside the name');
+select public.request_swap(:'p3', 1::smallint);
+select test.eq((select swap_requested from public.shifts where night = :'p3' and slot = 1), true, 'swap request in the name');
+select test.eq(public.admin_act_as(null), null::uuid, 'stop acting');
+select test.eq(public.my_act_as_name(), null::text, 'no longer acting for the name');
+reset role;
+
 \echo 'All rule tests passed.'

@@ -30,6 +30,7 @@ const ERROR_MESSAGES: Record<string, string> = {
   note_too_long: 'ההערה ארוכה מדי (עד 300 תווים).',
   stale_offer: 'המשמרת השתנתה מאז ההתנדבות, ולכן אי אפשר לאשר אותה.',
   admin_only: 'הפעולה הזאת זמינה רק למנהלים.',
+  name_has_account: 'לשם הזה כבר יש חשבון באפליקציה.',
   support_must_be_admin: 'רק מנהל יכול להיות התומך הטכני.',
   not_approved: 'החשבון שלך עדיין לא אושר על ידי מנהל.',
   cannot_change_self: 'אי אפשר לשנות את הסטטוס של עצמך.',
@@ -128,6 +129,9 @@ export const api = {
   adminActAs: (userId: string | null) => call<string | null>('admin_act_as', { p_user_id: userId }),
   /** The user the admin is acting as, or null (also before the act-as migration is applied). */
   myActAs: () => call<string | null>('my_act_as').catch(() => null),
+  // Acting for a roster name with no account; before that migration it is missing (view only then).
+  adminActAsName: (name: string) => call<string>('admin_act_as_name', { p_name: name }),
+  myActAsName: () => call<string | null>('my_act_as_name').catch(() => null),
   adminDeleteUser: (userId: string) => call('admin_delete_user', { p_user_id: userId }),
   setMyPhone: (phone: string) => call<string | null>('set_my_phone', { p_phone: phone }),
   myPhone: () => call<string | null>('my_phone'),

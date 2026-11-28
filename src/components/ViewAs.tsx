@@ -49,8 +49,8 @@ export function ViewAsPicker({
         <h2 id="view-as-title">כניסה בשם משתמש</h2>
         <p className="muted small">
           בוחרים שם, והאפליקציה תוצג כפי שהיא נראית בחשבון הזה: המשמרות, הבקשות וההצעות של אותו שם. אפשר גם
-          לפעול בשם החשבון (לקחת משמרת, לבקש חילוף, לאשר הצעה), וההיסטוריה תרשום את השם שלך לצד הפעולה. מי שעוד לא באפליקציה זמין
-          לצפייה בלבד.
+          לפעול בשם החשבון (לקחת משמרת, לבקש חילוף, לאשר הצעה), וההיסטוריה תרשום את השם שלך לצד הפעולה. אפשר גם בשם מי שעוד לא
+          באפליקציה: הפעולות נעשות אז דרך החשבון שלך, עם אותו שם מהרשימה.
         </p>
         <input type="search" placeholder="חיפוש שם" value={filter} onChange={(e) => setFilter(e.target.value)} />
         {names.loading && !names.data && <SkeletonChips count={6} />}
@@ -63,7 +63,7 @@ export function ViewAsPicker({
                 key={n.name}
                 className={isCurrent ? 'chip selected' : 'chip'}
                 disabled={isCurrent}
-                title={n.claimed ? undefined : 'עוד לא באפליקציה'}
+                title={n.claimed ? undefined : 'עוד לא באפליקציה: הפעולות דרך החשבון שלך'}
                 onClick={() => onPick(n.name)}
               >
                 {n.name}

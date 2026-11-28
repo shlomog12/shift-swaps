@@ -110,13 +110,17 @@ function Shell({ profile, email }: { profile: Profile; email: string }) {
   const system = !profile.display_name; // only admins get this far without a name
   const users = useQuery(() => (profile.is_admin ? api.adminListUsers() : Promise.resolve([])), [profile.is_admin]);
   // Any admin can act as another user: the server then runs every action as that user and records the admin
-  // in the history. A roster name nobody has claimed yet can only be viewed, not acted for.
+  // in the history. For a roster name nobody has claimed yet, actions run under the admin's account with that
+  // name. (Before that migration such a name can only be viewed.)
   const acting = useQuery(() => (profile.is_admin ? api.myActAs() : Promise.resolve(null)), [profile.is_admin]);
+  const actingName = useQuery(() => (profile.is_admin ? api.myActAsName() : Promise.resolve(null)), [profile.is_admin]);
   const [viewOnly, setViewOnly] = useState<string | null>(null);
   const [pickingViewAs, setPickingViewAs] = useState(false);
   const actingUser = acting.data ? (users.data ?? []).find((u) => u.id === acting.data) : undefined;
-  const viewing = actingUser?.display_name ?? (acting.data ? null : viewOnly);
-  const readOnly = !actingUser && viewOnly ? viewOnly : null;
+  const unregistered = !actingUser && !acting.data ? (actingName.data ?? null) : null;
+  const viewing = actingUser?.display_name ?? unregistered ?? (acting.data ? null : viewOnly);
+  const readOnly = !actingUser && !unregistered && viewOnly ? viewOnly : null;
+  const ownId = actingUser?.id ?? (unregistered ? profile.id : readOnly ? '' : profile.id);
   const isAdmin = !viewing && profile.is_admin && (adminMode || system);
   const shown: Profile = viewing
     ? {
@@ -143,21 +147,44 @@ function Shell({ profile, email }: { profile: Profile; email: string }) {
       },
       readOnly,
       actingFor: viewing,
+      actingUnregistered: Boolean(unregistered),
+      ownId,
+      ownsRecord: (accountId, name) => accountId === ownId && sameName(name, shown.display_name),
     }),
     // `shown` is rebuilt every render; these are what it is made of.
-    [profile, email, isAdmin, viewing, actingUser, readOnly],
+    [profile, email, isAdmin, viewing, actingUser, readOnly, unregistered, ownId],
   );
 
   async function viewAs(name: string | null) {
     const previous = viewing;
     const user = name ? (users.data ?? []).find((u) => u.status === 'approved' && sameName(u.display_name, name)) : undefined;
     try {
-      if (user || acting.data) await api.adminActAs(user?.id ?? null);
-      setViewOnly(name && !user ? name : null);
+      let viewOnlyName: string | null = null;
+      if (name && !user) {
+        // A name with no account: act for it if the server can, otherwise only view it.
+        try {
+          await api.adminActAsName(name);
+        } catch (e) {
+          if (!/admin_act_as_name|function|schema cache/i.test((e as Error).message)) throw e;
+          if (acting.data || actingName.data) await api.adminActAs(null);
+          viewOnlyName = name;
+        }
+      } else if (user || acting.data || actingName.data) {
+        await api.adminActAs(user?.id ?? null);
+      }
+      setViewOnly(viewOnlyName);
       setTab('calendar');
       // Undo goes back to whoever was shown before (another name, or the admin's own view).
       const back = () => viewAs(previous);
-      if (name) toastUndo(user ? `מעכשיו הפעולות נעשות בשם ${name}` : `${name} עוד לא באפליקציה: תצוגה בלבד`, back);
+      if (name)
+        toastUndo(
+          viewOnlyName
+            ? `${name} עוד לא באפליקציה: תצוגה בלבד`
+            : user
+              ? `מעכשיו הפעולות נעשות בשם ${name}`
+              : `מעכשיו הפעולות נעשות בשם ${name} (עוד לא באפליקציה)`,
+          back,
+        );
       else if (previous) toastUndo('יצאת מ"פעולה בשם"', back);
     } catch (e) {
       toast((e as Error).message, 'error');
@@ -169,9 +196,9 @@ function Shell({ profile, email }: { profile: Profile; email: string }) {
   // Acting as someone is kept on the server (for up to 12 hours), so it survives closing the app. When the app
   // opens already acting for someone, ask once whether to go on, so nothing is done for them by mistake.
   const askedResume = useRef(false);
-  const resumedName = acting.data ? actingUser?.display_name : undefined;
+  const resumedName = acting.data ? actingUser?.display_name : (actingName.data ?? undefined);
   useEffect(() => {
-    if (askedResume.current || acting.loading || users.loading) return;
+    if (askedResume.current || acting.loading || actingName.loading || users.loading) return;
     askedResume.current = true;
     if (!resumedName) return;
     confirm({
@@ -183,7 +210,7 @@ function Shell({ profile, email }: { profile: Profile; email: string }) {
       if (!goOn) viewAs(null);
     });
     // Only the first load decides; later changes come from the admin's own choices.
-  }, [acting.loading, users.loading, resumedName]);
+  }, [acting.loading, actingName.loading, users.loading, resumedName]);
 
   function toggleAdminMode() {
     const next = !adminMode;
@@ -219,7 +246,7 @@ function Shell({ profile, email }: { profile: Profile; email: string }) {
       <header className={isAdmin ? 'top-bar admin-mode' : 'top-bar'}>
         <span className="app-title">משמרות וחילופים</span>
         <span className="user">
-          {inbox.data && <InboxButton items={inbox.data} onOpen={() => setInboxOpen(true)} />}
+          {inbox.data && !unregistered && <InboxButton items={inbox.data} onOpen={() => setInboxOpen(true)} />}
           <button className="user-button" onClick={() => setProfileOpen(true)} aria-label="פרופיל והגדרות">
             <UserIcon size={18} /> {profile.display_name ?? SYSTEM_ADMIN_LABEL}
             {isAdmin && <span className="mode-pill">מנהל</span>}
@@ -236,7 +263,8 @@ function Shell({ profile, email }: { profile: Profile; email: string }) {
               </>
             ) : (
               <>
-                פעולה בשם <strong>{viewing}</strong>: כל פעולה תירשם בהיסטוריה כ&quot;
+                פעולה בשם <strong>{viewing}</strong>
+                {unregistered && ' (עוד לא באפליקציה)'}: כל פעולה תירשם בהיסטוריה כ&quot;
                 {profile.display_name ?? SYSTEM_ADMIN_LABEL} בשם {viewing}&quot;. נגמר מעצמו אחרי 12 שעות.
               </>
             )}
