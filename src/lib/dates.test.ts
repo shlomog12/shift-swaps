@@ -3,6 +3,7 @@ import {
   SLOT_HOURS,
   addDays,
   reminderTime,
+  formatLongDate,
   hasStarted,
   formatDateRange,
   urgencyLabel,
@@ -62,5 +63,11 @@ describe('reminderTime', () => {
   it('is 20:00 in Israeli winter and 21:00 in summer', () => {
     expect(reminderTime(new Date('2026-12-15T10:00:00Z'))).toBe('20:00');
     expect(reminderTime(new Date('2026-07-15T10:00:00Z'))).toBe('21:00');
+  });
+});
+
+describe('formatLongDate', () => {
+  it('names the month, so 4 January cannot be read as 1 April', () => {
+    expect(formatLongDate('2027-01-04')).toBe('יום שני, 4 בינואר 2027');
   });
 });

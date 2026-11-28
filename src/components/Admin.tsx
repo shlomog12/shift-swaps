@@ -10,6 +10,7 @@ import { useFocusTrap } from '../lib/focusTrap';
 import { useFeedback } from './Feedback';
 import { PreviewTable, rowState, type RowState } from './ImportPreview';
 import { AdminNamePicker } from './AdminNamePicker';
+import { DateField } from './DateField';
 import { MoreIcon } from './Icons';
 import { ContinuationPanel } from './ContinuationPanel';
 import { ExportPanel } from './ExportPanel';
@@ -228,12 +229,8 @@ function NightsPanel() {
         שמות דרך היומן, או לתת לאנשים לקחת משמרות בעצמם.
       </p>
       <div className="row wrap">
-        <label>
-          מתאריך <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
-        </label>
-        <label>
-          עד תאריך <input type="date" value={to} onChange={(e) => setTo(e.target.value)} />
-        </label>
+        <DateField label="מתאריך" value={from} onChange={setFrom} />
+        <DateField label="עד תאריך" value={to} onChange={setTo} />
       </div>
       <div className="row wrap">
         <button

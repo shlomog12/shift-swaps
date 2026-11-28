@@ -8,6 +8,7 @@ import { loadAllShifts, loadShifts } from '../lib/queries';
 import type { Shift } from '../lib/types';
 import { useFeedback } from './Feedback';
 import { rowState } from './ImportPreview';
+import { DateField } from './DateField';
 import { RosterNameField } from './RosterNameField';
 import { SkeletonList } from './Skeleton';
 import { checkName } from '../lib/rosterCheck';
@@ -323,21 +324,15 @@ export function ContinuationPanel() {
         <>
           <h3>מאיזו תקופה</h3>
           <div className="row wrap">
-            <label>
-              מתאריך <input type="date" value={from} onChange={(e) => changed(setFrom)(e.target.value)} />
-            </label>
-            <label>
-              עד תאריך <input type="date" value={to} onChange={(e) => changed(setTo)(e.target.value)} />
-            </label>
+            <DateField label="מתאריך" value={from} onChange={changed(setFrom)} />
+            <DateField label="עד תאריך" value={to} onChange={changed(setTo)} />
           </div>
           <p className="small muted">
             {length > 0 ? `${length} לילות, ${sourceNames.length} אנשים בלוח המקורי.` : 'בחירת טווח.'}
           </p>
 
           <h3>הלוח החדש</h3>
-          <label>
-            מתחיל ב <input type="date" value={start} onChange={(e) => changed(setStart)(e.target.value)} />
-          </label>
+          <DateField label="מתחיל ב־" value={start} onChange={changed(setStart)} />
           <label className="toggle-row">
             <input type="checkbox" checked={swapSlots} onChange={(e) => changed(setSwapSlots)(e.target.checked)} />
             <span>החלפת משמרת ראשונה ושנייה (מי שהיה ב־00:00 יעבור ל־03:00, ולהפך)</span>

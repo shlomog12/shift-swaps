@@ -3,6 +3,7 @@ import { formatDateRange, israelToday, monthBounds, monthKey, shiftMonth } from 
 import { downloadText, rosterCsv } from '../lib/exportCsv';
 import { useAction, useQuery } from '../lib/hooks';
 import { loadAllShifts, loadShifts } from '../lib/queries';
+import { DateField } from './DateField';
 import { useFeedback } from './Feedback';
 
 /** Downloads the roster of a date range as a CSV file (Excel / Google Sheets, and re-importable). */
@@ -66,12 +67,8 @@ export function ExportPanel() {
         ))}
       </div>
       <div className="row wrap">
-        <label>
-          מתאריך <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
-        </label>
-        <label>
-          עד תאריך <input type="date" value={to} onChange={(e) => setTo(e.target.value)} />
-        </label>
+        <DateField label="מתאריך" value={from} onChange={setFrom} />
+        <DateField label="עד תאריך" value={to} onChange={setTo} />
       </div>
       {hasPlan && (
         <p className="muted small">

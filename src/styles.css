@@ -2354,3 +2354,51 @@ details.advanced > summary {
 .menu-popover button[aria-checked='true'] {
   font-weight: 700;
 }
+
+/* Date fields: the date with the month's name, the native picker on top (transparent) */
+.date-field {
+  margin-bottom: 1.1rem;
+}
+
+.date-box {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  min-height: 44px;
+  min-width: 15rem;
+  padding: 0.55rem 0.8rem;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--card);
+  color: var(--text);
+  font-size: 1rem;
+}
+
+.date-box:focus-within {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+}
+
+.date-box .icon-svg {
+  flex: none;
+  color: var(--muted);
+}
+
+.date-box input[type='date'] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+  padding: 0;
+  border: 0;
+}
+
+/* A checkbox row right after a field gets air above it. */
+label + .toggle-row,
+.date-field + .toggle-row {
+  margin-top: 0.4rem;
+}
