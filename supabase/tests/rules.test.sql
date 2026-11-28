@@ -464,8 +464,8 @@ select test.as_user('00000000-0000-0000-0000-00000000000a');
 select test.eq((select count(*) > 0 from public.audit_log where action = 'import'), true, 'an admin reads everything');
 reset role;
 
--- Paid swaps: an amount on a request is kept with the offer, accepting records the payment, and only
--- the two sides (or an admin) can see and settle it.
+-- Paid swaps: an amount on a request is kept with the offer; accepting records nothing (the people settle
+-- it themselves), and only an admin approving for the owner tells the owner what was agreed.
 reset role;
 select display_name as b_name from public.profiles where id = '00000000-0000-0000-0000-00000000000b' \gset
 select display_name as c_name from public.profiles where id = '00000000-0000-0000-0000-00000000000c' \gset
@@ -483,9 +483,6 @@ select public.request_swap(:'m1', 1::smallint, null, 250);
 select test.eq((select swap_price from public.shifts where night = :'m1' and slot = 1), 250, 'request carries the amount');
 
 select test.as_user('00000000-0000-0000-0000-00000000000c');
-select public.set_my_payment_link('https://payboxapp.page.link/abc');
-select test.expect_error('select public.set_my_payment_link(''http://x'')', 'invalid_link');
-select test.eq((select phone from public.my_payment_details()), '0507654321', 'payments use the general phone');
 select public.offer_swap(:'m1', 1::smallint) as paid_offer \gset
 select test.eq((select price from public.swap_offers where id = :paid_offer), 250, 'offer keeps the amount');
 select test.expect_error(format('select public.send_swap_request(%L, 1::smallint, %L, 2::smallint, null, 100)', :'m2', :'m2'),
@@ -493,61 +490,21 @@ select test.expect_error(format('select public.send_swap_request(%L, 1::smallint
 
 select test.as_user('00000000-0000-0000-0000-00000000000b');
 select public.accept_offer(:paid_offer);
-select test.eq((select count(*) from public.my_payments()), 1::bigint, 'payer sees the payment');
-select id as pay_id from public.my_payments() \gset
-select test.eq((select amount from public.my_payments()), 250, 'amount recorded');
-select test.eq((select phone from public.payment_contact(:pay_id)), '0507654321', 'payer sees how to pay');
+select test.eq((select assignee from public.shifts where night = :'m1' and slot = 1), :'c_name', 'paid swap accepted');
 select test.eq((select swap_price from public.shifts where night = :'m1' and slot = 1), null::integer,
                'the amount is cleared with the request');
 
-select test.as_user('00000000-0000-0000-0000-00000000000c');
-select test.eq((select count(*) from public.my_payments()), 1::bigint, 'payee sees the payment');
-select test.expect_error(format('select * from public.payment_contact(%s)', :pay_id), 'not_your_payment');
-select test.expect_error(format('select public.mark_payment_paid(%s)', :pay_id), 'not_your_payment');
-select test.expect_error(format('select public.admin_cancel_payment(%s)', :pay_id), 'admin_only');
-select public.mark_payment_received(:pay_id);
-select test.eq((select received_at is not null from public.my_payments()), true, 'payee marked received');
-
-select test.as_user('00000000-0000-0000-0000-00000000000b');
-select public.mark_payment_paid(:pay_id);
-select test.eq((select paid_at is not null from public.my_payments()), true, 'payer marked paid');
-
--- A direct offer with an amount: the owner pays whoever takes the shift.
+-- A direct offer with an amount, approved by an admin for the owner: the owner hears what was agreed.
 select test.as_user('00000000-0000-0000-0000-00000000000c');
 select public.send_swap_request(:'m2', 1::smallint, null, null, null, 120) as paid_req \gset
-select test.as_user('00000000-0000-0000-0000-00000000000b');
+select test.as_user('00000000-0000-0000-0000-00000000000a');
 select public.accept_swap_request(:paid_req);
-select test.eq((select amount from public.my_payments() where source = 'request'), 120, 'direct offer records the payment');
-select test.eq((select payee from public.my_payments() where source = 'request'), :'c_name', 'the taker is paid');
-select id as req_pay_id from public.my_payments() where source = 'request' \gset
-
--- "Paid" waits for the payee: "not received" sends it back, "received" closes it.
-select test.as_user('00000000-0000-0000-0000-00000000000c');
-select test.expect_error(format('select public.payment_not_received(%s)', :req_pay_id), 'payment_not_marked_paid');
-select test.as_user('00000000-0000-0000-0000-00000000000b');
-select public.mark_payment_paid(:req_pay_id);
-select test.as_user('00000000-0000-0000-0000-00000000000c');
-select public.payment_not_received(:req_pay_id);
-select test.eq((select paid_at from public.my_payments() where id = :req_pay_id), null::timestamptz,
-               'not received: back to waiting');
-select test.as_user('00000000-0000-0000-0000-00000000000a');
-select test.eq((select count(*) from public.admin_open_payments() where id = :req_pay_id), 1::bigint,
-               'admins still see it open');
-select test.as_user('00000000-0000-0000-0000-00000000000b');
-select public.mark_payment_paid(:req_pay_id);
-select test.as_user('00000000-0000-0000-0000-00000000000a');
-select test.eq((select count(*) from public.admin_open_payments() where id = :req_pay_id), 1::bigint,
-               'paid but not confirmed is still open');
-select test.as_user('00000000-0000-0000-0000-00000000000c');
-select public.mark_payment_received(:req_pay_id);
-select test.as_user('00000000-0000-0000-0000-00000000000a');
-select test.eq((select count(*) from public.admin_open_payments() where id = :req_pay_id), 0::bigint,
-               'received closes it');
 reset role;
-select test.eq((select count(*) from public.email_outbox where subject like 'תשלום של ₪%'), 2::bigint,
-               'payers are told what to pay');
-select test.eq((select count(*) from public.email_outbox where subject like '%עוד לא הגיע'), 1::bigint,
-               'the payer hears the money did not arrive');
+select test.eq((select count(*) from public.swap_payments), 0::bigint, 'no payment records');
+select test.eq((select count(*) from public.email_outbox where subject = 'סוכם תשלום של ₪120 ל-' || :'c_name'), 1::bigint,
+               'the owner is told when an admin approved');
+select test.eq((select count(*) from public.email_outbox where subject like 'סוכם תשלום של ₪250%'), 0::bigint,
+               'no notice when the owner approved');
 
 -- Phone notifications: devices subscribe, notices are queued for subscribed users, reminders the evening
 -- before a shift.

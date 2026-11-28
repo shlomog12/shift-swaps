@@ -1,5 +1,5 @@
 import { supabase } from './supabase';
-import type { AdminContact, AppNotification, AdminUser, RosterName, Slot, SwapPayment, UserStatus } from './types';
+import type { AdminContact, AppNotification, AdminUser, RosterName, Slot, UserStatus } from './types';
 import type { ImportRow } from './importSheet';
 
 const ERROR_MESSAGES: Record<string, string> = {
@@ -24,10 +24,6 @@ const ERROR_MESSAGES: Record<string, string> = {
   stale_request: 'אחת המשמרות השתנתה מאז שנשלחה ההצעה, ולכן אי אפשר לאשר אותה.',
   invalid_price: 'הסכום צריך להיות בין ₪1 ל־₪500.',
   price_with_exchange: 'אפשר לבקש תשלום רק בלי משמרת בתמורה.',
-  payment_not_found: 'התשלום לא נמצא.',
-  payment_cancelled: 'התשלום בוטל.',
-  not_your_payment: 'זה לא תשלום שלך.',
-  payment_not_marked_paid: 'התשלום עוד לא סומן כמשולם.',
   invalid_link: 'הקישור צריך להתחיל ב־https://',
   no_push_device: 'למכשיר הזה עוד לא הופעלו התראות.',
   invalid_subscription: 'הרישום להתראות נכשל. כדאי לנסות שוב.',
@@ -98,7 +94,6 @@ export const api = {
       ...noteArg(note),
       ...priceArg(price),
     }),
-  myPayments: () => call<SwapPayment[]>('my_payments'),
   savePushSubscription: (endpoint: string, p256dh: string, auth: string) =>
     call('save_push_subscription', { p_endpoint: endpoint, p_p256dh: p256dh, p_auth: auth }),
   deletePushSubscription: (endpoint: string) => call('delete_push_subscription', { p_endpoint: endpoint }),
@@ -106,15 +101,6 @@ export const api = {
     call<{ devices: number; reminders: boolean }[]>('my_push_settings').then((rows) => rows[0] ?? null),
   setPushReminders: (on: boolean) => call('set_push_reminders', { p_on: on }),
   sendTestPush: () => call('send_test_push'),
-  adminOpenPayments: () => call<SwapPayment[]>('admin_open_payments'),
-  markPaymentPaid: (id: number) => call('mark_payment_paid', { p_id: id }),
-  markPaymentReceived: (id: number) => call('mark_payment_received', { p_id: id }),
-  paymentNotReceived: (id: number) => call('payment_not_received', { p_id: id }),
-  adminCancelPayment: (id: number) => call('admin_cancel_payment', { p_id: id }),
-  paymentContact: (id: number) =>
-    call<{ name: string; phone: string | null }[]>('payment_contact', { p_id: id }).then(
-      (rows) => rows[0] ?? null,
-    ),
   withdrawSwapRequest: (requestId: number) => call('withdraw_swap_request', { p_request_id: requestId }),
   acceptSwapRequest: (requestId: number) => call('accept_swap_request', { p_request_id: requestId }),
   declineSwapRequest: (requestId: number) => call('decline_swap_request', { p_request_id: requestId }),

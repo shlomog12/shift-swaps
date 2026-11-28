@@ -11,6 +11,7 @@ import { PushSection } from './PushSection';
 import { EyeIcon, ShareIosIcon } from './Icons';
 import { setShareOffersEnabled, shareOffersEnabled, useFeedback } from './Feedback';
 import { WhatsAppButton, inviteText } from './SwapRequests';
+import { bugReportText, deviceLine, featureRequestText, feedbackPhone } from '../lib/feedback';
 
 /** Admin controls shown in the profile: the admin/user mode switch and acting as a user. */
 export interface ProfileAdmin {
@@ -27,6 +28,7 @@ export interface ProfileAdmin {
 export function ProfileSheet({ onClose, admin }: { onClose: () => void; admin?: ProfileAdmin }) {
   const me = useMe();
   const acting = me.actingFor;
+  const reporter = me.profile.display_name ?? SYSTEM_ADMIN_LABEL;
   const { confirm, toast } = useFeedback();
   const { canInstall, install } = useInstall();
   const showInstall = !isStandalone() && (canInstall || isIos());
@@ -157,6 +159,15 @@ export function ProfileSheet({ onClose, admin }: { onClose: () => void; admin?: 
               <span className="muted small"> (ביומן, ברשימות ובחלון המשמרת. חגים מסומנים תמיד)</span>
             </span>
           </label>
+        </section>
+
+        <section className="profile-section">
+          <h3>משהו לא עובד? רעיון לשיפור?</h3>
+          <p className="muted small">נפתחת שיחת וואטסאפ עם מי שבונה את האפליקציה, עם תבנית קצרה למילוי.</p>
+          <div className="row wrap">
+            <WhatsAppButton text={bugReportText(reporter, deviceLine())} phone={feedbackPhone()} label="דיווח על באג" />
+            <WhatsAppButton text={featureRequestText(reporter)} phone={feedbackPhone()} label="בקשה לפיצ'ר" />
+          </div>
         </section>
 
         <section className="profile-section">

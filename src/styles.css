@@ -2180,40 +2180,6 @@ select {
   border-color: var(--danger);
 }
 
-.payments {
-  list-style: none;
-  padding: 0;
-  margin: 0.4rem 0;
-}
-
-.payment-item {
-  display: flex;
-  flex-direction: column;
-  gap: 0.35rem;
-  padding: 0.55rem 0;
-  border-bottom: 1px solid var(--border);
-}
-
-.payment-item .row {
-  margin: 0;
-}
-
-.pay-how {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.4rem;
-}
-
-.pay-how p {
-  width: 100%;
-  margin: 0;
-}
-
-.payments.done li {
-  padding: 0.25rem 0;
-}
-
 /* Suggestion to add a phone, at the top of the screen until saved or dismissed. */
 .phone-tip {
   margin: 0.8rem auto;

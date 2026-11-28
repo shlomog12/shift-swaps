@@ -12,7 +12,7 @@ import { useFeedback, type AskOptions, type ConfirmOptions } from './Feedback';
 import { CalendarIcon } from './Icons';
 import { HebrewLine } from './HolidayTag';
 import { NoteLine } from './NoteLine';
-import { PriceTag, SwapRequestDialog } from './PaidSwap';
+import { PriceTag, SwapRequestDialog, usePayPrompt } from './PaidSwap';
 import { RosterNameField } from './RosterNameField';
 import { checkName } from '../lib/rosterCheck';
 import { usePushNudge } from './PushNudge';
@@ -53,6 +53,7 @@ export function ShiftSheet({ target, onClose }: { target: ShiftKey; onClose: () 
   const { confirm, ask, toast, shareOffer } = useFeedback();
   const phoneOf = usePhoneOf();
   const nudgePush = usePushNudge();
+  const payPrompt = usePayPrompt();
 
   // Escape closes the sheet (an open confirmation dialog handles Escape itself first).
   useEffect(() => {
@@ -390,7 +391,7 @@ export function ShiftSheet({ target, onClose }: { target: ShiftKey; onClose: () 
                                       {o.price ? (
                                         <p>
                                           <strong>
-                                            יירשם תשלום של ₪{o.price} מ{s.assignee} ל{o.volunteer}.
+                                            סוכם ₪{o.price} מ{s.assignee} ל{o.volunteer}. התשלום ביניכם, למשל בפייבוקס.
                                           </strong>
                                         </p>
                                       ) : null}
@@ -401,13 +402,15 @@ export function ShiftSheet({ target, onClose }: { target: ShiftKey; onClose: () 
                                 () => api.acceptOffer(o.id),
                                 `המשמרת נמסרה ל${o.volunteer}`,
                                 true,
-                                () =>
+                                () => {
                                   shareOffer({
                                     message: `אפשר לעדכן את ${o.volunteer} בוואטסאפ`,
                                     text: offerDecisionText(s, o.volunteer, true),
                                     label: `עדכון ל${o.volunteer}`,
                                     phone: phoneOf(o.volunteer),
-                                  }),
+                                  });
+                                  if (o.price && mine) payPrompt(o.volunteer, o.price);
+                                },
                               )
                             }
                           >

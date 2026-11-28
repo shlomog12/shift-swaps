@@ -1,37 +1,4 @@
-import { paymentStage, type AuditEntry, type SwapPayment } from './types';
-
-export interface PaymentBalance {
-  name: string;
-  /** Settled: paid to others / received from others. */
-  paid: number;
-  received: number;
-  /** Still open: owed to others / owed by others. */
-  owes: number;
-  due: number;
-}
-
-/** Per person, money paid and received for swaps (cancelled payments left out), most money first. */
-export function paymentBalances(payments: SwapPayment[], now = Date.now()): PaymentBalance[] {
-  const rows = new Map<string, PaymentBalance>();
-  const row = (name: string) => {
-    const key = name.toLowerCase();
-    if (!rows.has(key)) rows.set(key, { name, paid: 0, received: 0, owes: 0, due: 0 });
-    return rows.get(key)!;
-  };
-  for (const p of payments) {
-    if (p.cancelled_at) continue;
-    const settled = paymentStage(p, now) === 'done';
-    if (settled) {
-      row(p.payer).paid += p.amount;
-      row(p.payee).received += p.amount;
-    } else {
-      row(p.payer).owes += p.amount;
-      row(p.payee).due += p.amount;
-    }
-  }
-  const total = (r: PaymentBalance) => r.paid + r.received + r.owes + r.due;
-  return [...rows.values()].sort((a, b) => total(b) - total(a) || a.name.localeCompare(b.name, 'he'));
-}
+import type { AuditEntry } from './types';
 
 export interface SwapBalance {
   name: string;

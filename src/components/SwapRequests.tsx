@@ -7,7 +7,7 @@ import type { OfferStatus, Shift, ShiftKey, SwapRequest } from '../lib/types';
 import { useIsRegistered } from '../lib/registered';
 import { useFeedback } from './Feedback';
 import { NoteLine } from './NoteLine';
-import { PriceField, priceInvalid } from './PaidSwap';
+import { PriceField, priceInvalid, usePayPrompt } from './PaidSwap';
 import { usePushNudge } from './PushNudge';
 import { WhatsAppIcon } from './WhatsAppIcon';
 import { SkeletonList } from './Skeleton';
@@ -275,6 +275,7 @@ export function IncomingRequest({ request: r, showShift }: { request: SwapReques
   const { confirm, toast, shareOffer } = useFeedback();
   const phoneOf = usePhoneOf();
   const exchange = Boolean(r.give_night && r.give_slot);
+  const payPrompt = usePayPrompt();
 
   function offerUpdate(accepted: boolean) {
     shareOffer({
@@ -298,7 +299,7 @@ export function IncomingRequest({ request: r, showShift }: { request: SwapReques
           ) : r.price ? (
             <p>
               <strong>
-                יירשם תשלום של ₪{r.price} ממך ל{r.requester}.
+                סוכם ₪{r.price} ל{r.requester}. התשלום ביניכם, למשל בפייבוקס.
               </strong>
             </p>
           ) : (
@@ -314,6 +315,7 @@ export function IncomingRequest({ request: r, showShift }: { request: SwapReques
         () => {
           toast(exchange ? 'ההחלפה אושרה' : `המשמרת נמסרה ל${r.requester}`);
           offerUpdate(true);
+          if (r.price && me.isMine(r.owner)) payPrompt(r.requester, r.price);
         },
       );
   }

@@ -31,7 +31,6 @@ import { loadIncomingRequests, loadPendingOffers, loadProfile, loadUpcomingShift
 import { clearSharedShift, readSharedShift } from './lib/share';
 import { isConfigured, supabase } from './lib/supabase';
 import { SYSTEM_ADMIN_LABEL, type Profile, type ShiftKey } from './lib/types';
-import { paymentsNeedingMe, stuckPayments } from './components/PaidSwap';
 import { SkeletonPage } from './components/Skeleton';
 
 type Tab = 'calendar' | 'board' | 'mine' | 'history' | 'admin';
@@ -184,31 +183,21 @@ function Shell({ profile, email }: { profile: Profile; email: string }) {
   const upcoming = useQuery(loadUpcomingShifts, []);
   const pendingOffers = useQuery(loadPendingOffers, []);
   const incoming = useQuery(() => loadIncomingRequests(shown.display_name ?? ''), [shown.display_name]);
-  // Before the paid-swaps migration the function does not exist: no payments.
-  const payments = useQuery(() => api.myPayments().catch(() => []), [shown.id]);
   const phones = useQuery(api.memberPhones, []);
   const roster = useMemo(
-    () => ({ upcoming, pendingOffers, incoming, payments, phones }),
-    [upcoming, pendingOffers, incoming, payments, phones],
+    () => ({ upcoming, pendingOffers, incoming, phones }),
+    [upcoming, pendingOffers, incoming, phones],
   );
   const decisionCount = useMemo(() => {
     const shifts = upcoming.data ?? [];
     return (
       awaitingMyDecision(shifts, pendingOffers.data ?? [], me.isMine).length +
-      incomingForMe(shifts, incoming.data ?? [], me.isMine).length +
-      paymentsNeedingMe(payments.data ?? [], me)
+      incomingForMe(shifts, incoming.data ?? [], me.isMine).length
     );
-  }, [upcoming.data, pendingOffers.data, incoming.data, payments.data, me]);
+  }, [upcoming.data, pendingOffers.data, incoming.data, me]);
 
   const tabs = TABS.filter((t) => (!t.adminOnly || isAdmin) && !(system && !viewing && t.id === 'mine'));
-  // Payments open for a few days need an admin's eye (a forgotten payment, or a disagreement).
-  const adminPayments = useQuery(
-    () => (isAdmin ? api.adminOpenPayments().catch(() => []) : Promise.resolve([])),
-    [isAdmin],
-  );
-  const pendingCount = isAdmin
-    ? (users.data ?? []).filter((u) => u.status === 'pending').length + stuckPayments(adminPayments.data ?? []).length
-    : 0;
+  const pendingCount = isAdmin ? (users.data ?? []).filter((u) => u.status === 'pending').length : 0;
   const inbox = useInbox();
   const activeTab = tabs.some((t) => t.id === tab) ? tab : 'calendar';
 
@@ -277,7 +266,7 @@ function Shell({ profile, email }: { profile: Profile; email: string }) {
             <span aria-hidden="true">{t.icon}</span>
             {t.label}
             {t.id === 'admin' && pendingCount > 0 && (
-              <b className="tab-badge" aria-label={`${pendingCount} דברים שמחכים למנהל`}>
+              <b className="tab-badge" aria-label={`${pendingCount} ממתינים לאישור`}>
                 {pendingCount}
               </b>
             )}

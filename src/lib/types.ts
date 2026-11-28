@@ -109,55 +109,12 @@ export const AUDIT_COLUMNS_WITH_BY = `${AUDIT_COLUMNS},by_id,by_name`;
 /** How an admin account without a roster name is shown: a system manager, not one of the guards. */
 export const SYSTEM_ADMIN_LABEL = 'אחראי מערכת';
 
-/** Money owed for an accepted paid swap: whoever handed over the shift pays whoever took it. */
-export interface SwapPayment {
-  id: number;
-  night: string;
-  slot: Slot;
-  payer: string;
-  payer_id: string | null;
-  payee: string;
-  payee_id: string | null;
-  amount: number;
-  source: 'offer' | 'request';
-  created_at: string;
-  paid_at: string | null;
-  received_at: string | null;
-  cancelled_at: string | null;
-}
-
 export const DEFAULT_SWAP_PRICE = 250;
 export const MAX_SWAP_PRICE = 500;
 
 export const MIN_SWAP_PRICE = 10;
 /** Quick picks next to the amount field. */
 export const PRICE_PRESETS = [100, 200, 250, 300];
-
-/** A payment marked paid and not answered by the payee for this long counts as settled. */
-export const PAYMENT_CONFIRM_DAYS = 7;
-
-/**
- * Where a payment stands: waiting to be paid, marked paid and waiting for the payee to confirm, or done
- * (received, cancelled, or marked paid and not answered for PAYMENT_CONFIRM_DAYS).
- */
-export type PaymentStage = 'unpaid' | 'awaiting' | 'done';
-
-export function paymentStage(p: SwapPayment, now = Date.now()): PaymentStage {
-  if (p.cancelled_at || p.received_at) return 'done';
-  if (!p.paid_at) return 'unpaid';
-  return now - Date.parse(p.paid_at) > PAYMENT_CONFIRM_DAYS * 86_400_000 ? 'done' : 'awaiting';
-}
-
-/** Not settled yet: waiting to be paid, or paid and waiting for the payee. */
-export function paymentOpen(p: SwapPayment): boolean {
-  return paymentStage(p) !== 'done';
-}
-
-/** Whether the payment waits for me: I owe it and have not paid, or I am owed it and it was marked paid. */
-export function paymentNeedsMe(p: SwapPayment, iPay: boolean): boolean {
-  const stage = paymentStage(p);
-  return iPay ? stage === 'unpaid' : stage === 'awaiting';
-}
 
 /** An entry in the in-app inbox: the same notices that go out as phone notifications. */
 export interface AppNotification {
