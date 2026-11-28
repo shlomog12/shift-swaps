@@ -222,7 +222,7 @@ Done in code, waiting for steps in Supabase. Order matters: database first, then
 - [ ] **Simpler paid swaps (task 80)**: SQL Editor → run all of
       `supabase/migrations/20261214000000_simple_paid_swaps.sql`. Until then approving a paid swap still
       records a payment and sends "pay" / "received" notices, which the app no longer shows.
-- [ ] **Technical support (task 79)**: SQL Editor → run all of `supabase/migrations/20261215000000_tech_support.sql`.
+- [x] (applied, works in the app) **Technical support (task 79)**: SQL Editor → run all of `supabase/migrations/20261215000000_tech_support.sql`.
       Then in the app: ניהול → משתמשים → your account → "הגדרה כתומך טכני", and make sure your profile has
       a phone ("מספר הטלפון שלי"). A `VITE_FEEDBACK_PHONE` GitHub variable is no longer used and can be deleted.
 - [x] (applied) **Inbox (task 71)**: SQL Editor → run all of `supabase/migrations/20261213000000_inbox.sql`.
