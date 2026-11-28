@@ -2480,3 +2480,19 @@ label + .toggle-row,
 .toolbar {
   margin-bottom: 0.9rem;
 }
+
+/* Shift sheet: volunteers / offers waiting for the owner, shown first and set off. */
+.decide-first {
+  border: 1px solid var(--accent);
+  border-radius: 12px;
+  padding: 0.2rem 0.8rem 0.4rem;
+  margin: 0.6rem 0 0.9rem;
+}
+
+.decide-first h3 {
+  margin-top: 0.6rem;
+}
+
+.decide-first .offers li:last-child {
+  border-bottom: 0;
+}

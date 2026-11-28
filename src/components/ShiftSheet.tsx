@@ -122,7 +122,114 @@ export function ShiftSheet({ target, onClose }: { target: ShiftKey; onClose: () 
     if (note !== null) act(() => action(note), done, closeAfter, then && (() => then(note)));
   }
 
+  // The owner (or an admin) has volunteers or offers to answer: show them before everything else.
+  const decideFirst = canDecide && !started && (pending.length > 0 || pendingRequests.length > 0);
+
   const when = `${formatDate(night)}, ${slotTime(night, slot)}`;
+
+  /** Offers to the owner and volunteers, with accept / decline. */
+  function renderDecisions() {
+    if (!s) return null;
+    return (
+      <>
+  {canDecide && !started && pendingRequests.length > 0 && (
+                <section>
+                  <h3>הצעות החלפה{mine ? ' אליך' : ''}</h3>
+                  <ul className="offers">
+                    {pendingRequests.map((r) => (
+                      <IncomingRequest key={r.id} request={r} />
+                    ))}
+                  </ul>
+                </section>
+              )}
+
+              {s.swap_requested && (
+                <section>
+                  <h3>מתנדבים</h3>
+                  {pending.length === 0 && <p className="muted">עדיין אין מתנדבים. הבקשה מופיעה בלוח החילופים.</p>}
+                  <ul className="offers">
+                    {pending.map((o) => (
+                      <li key={o.id}>
+                        <span>
+                          <strong>{o.volunteer}</strong>
+                          <span className="muted small"> · {formatDateTime(o.created_at)}</span>
+                          {o.note && <NoteLine note={o.note} className="small" />}
+                        </span>
+                        {canDecide && !started && (
+                          <span className="row">
+                            <button
+                              className="primary small"
+                              disabled={busy}
+                              onClick={() =>
+                                confirmThen(
+                                  {
+                                    title: `למסור את המשמרת ל${o.volunteer}?`,
+                                    message: (
+                                      <>
+                                        <p>{when}</p>
+                                        <p className="muted">
+                                          המשמרת תעבור ל{o.volunteer}, ושאר ההתנדבויות יבוטלו.
+                                        </p>
+                                        {o.price ? (
+                                          <p>
+                                            <strong>
+                                              סוכם ₪{o.price} מ{s.assignee} ל{o.volunteer}. התשלום ביניכם, למשל בפייבוקס.
+                                            </strong>
+                                          </p>
+                                        ) : null}
+                                      </>
+                                    ),
+                                    confirmLabel: 'מסירת המשמרת',
+                                  },
+                                  () => api.acceptOffer(o.id),
+                                  `המשמרת נמסרה ל${o.volunteer}`,
+                                  true,
+                                  () => {
+                                    shareOffer({
+                                      message: `אפשר לעדכן את ${o.volunteer} בוואטסאפ`,
+                                      text: offerDecisionText(s, o.volunteer, true),
+                                      label: `עדכון ל${o.volunteer}`,
+                                      phone: phoneOf(o.volunteer),
+                                    });
+                                    if (o.price && mine) payPrompt(o.volunteer, o.price);
+                                  },
+                                )
+                              }
+                            >
+                              אישור
+                            </button>
+                            <button
+                              className="small"
+                              disabled={busy}
+                              onClick={() =>
+                                confirmThen(
+                                  { title: `לדחות את ההתנדבות של ${o.volunteer}?`, confirmLabel: 'דחייה', danger: true },
+                                  () => api.declineOffer(o.id),
+                                  'ההתנדבות נדחתה',
+                                  false,
+                                  () =>
+                                    shareOffer({
+                                      message: `אפשר לעדכן את ${o.volunteer} בוואטסאפ`,
+                                      text: offerDecisionText(s, o.volunteer, false),
+                                      label: `עדכון ל${o.volunteer}`,
+                                      phone: phoneOf(o.volunteer),
+                                    }),
+                                )
+                              }
+                            >
+                              דחייה
+                            </button>
+                          </span>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
+      </>
+    );
+  }
+  const decisions = renderDecisions();
 
   return (
     <div className="sheet-backdrop" onClick={onClose}>
@@ -174,6 +281,9 @@ export function ShiftSheet({ target, onClose }: { target: ShiftKey; onClose: () 
                 {s.assignee} עוד לא באפליקציה, ולכן התנדבויות והצעות למשמרת הזאת יאושרו כרגע רק על ידי מנהל.
               </p>
             )}
+
+            {/* What the owner came for (approving a volunteer or an offer) comes first. */}
+            {decideFirst && <div className="decide-first">{decisions}</div>}
 
             <div className="actions">
               {!started && !s.assignee && named && (
@@ -278,27 +388,6 @@ export function ShiftSheet({ target, onClose }: { target: ShiftKey; onClose: () 
                 </button>
               )}
 
-              {s.swap_requested && canDecide && (
-                <button
-                  disabled={busy}
-                  onClick={() =>
-                    confirmThen(
-                      {
-                        title: 'לבטל את בקשת החילוף?',
-                        message: pending.length > 0 ? 'ההתנדבויות שהתקבלו יבוטלו.' : undefined,
-                        confirmLabel: 'ביטול הבקשה',
-                        cancelLabel: 'השארת הבקשה',
-                        danger: true,
-                      },
-                      () => api.cancelSwapRequest(night, slot),
-                      'בקשת החילוף בוטלה',
-                    )
-                  }
-                >
-                  ביטול בקשת החילוף
-                </button>
-              )}
-
               {/* Sharing comes after the main actions. */}
               {mine && !started && (
                 <a
@@ -320,6 +409,29 @@ export function ShiftSheet({ target, onClose }: { target: ShiftKey; onClose: () 
                   to={s.assignee}
                 />
               )}
+              {/* Cancelling the request is set apart, after everything else. */}
+              {s.swap_requested && canDecide && (
+                <button
+                  className="link danger"
+                  disabled={busy}
+                  onClick={() =>
+                    confirmThen(
+                      {
+                        title: 'לבטל את בקשת החילוף?',
+                        message: pending.length > 0 ? 'ההתנדבויות שהתקבלו יבוטלו.' : undefined,
+                        confirmLabel: 'ביטול הבקשה',
+                        cancelLabel: 'השארת הבקשה',
+                        danger: true,
+                      },
+                      () => api.cancelSwapRequest(night, slot),
+                      'בקשת החילוף בוטלה',
+                    )
+                  }
+                >
+                  ביטול בקשת החילוף
+                </button>
+              )}
+
             </div>
 
             {asking && !myRequest && s.assignee && (
@@ -355,100 +467,7 @@ export function ShiftSheet({ target, onClose }: { target: ShiftKey; onClose: () 
               </section>
             )}
 
-            {canDecide && !started && pendingRequests.length > 0 && (
-              <section>
-                <h3>הצעות החלפה{mine ? ' אליך' : ''}</h3>
-                <ul className="offers">
-                  {pendingRequests.map((r) => (
-                    <IncomingRequest key={r.id} request={r} />
-                  ))}
-                </ul>
-              </section>
-            )}
-
-            {s.swap_requested && (
-              <section>
-                <h3>מתנדבים</h3>
-                {pending.length === 0 && <p className="muted">עדיין אין מתנדבים. הבקשה מופיעה בלוח החילופים.</p>}
-                <ul className="offers">
-                  {pending.map((o) => (
-                    <li key={o.id}>
-                      <span>
-                        <strong>{o.volunteer}</strong>
-                        <span className="muted small"> · {formatDateTime(o.created_at)}</span>
-                        {o.note && <NoteLine note={o.note} className="small" />}
-                      </span>
-                      {canDecide && !started && (
-                        <span className="row">
-                          <button
-                            className="primary small"
-                            disabled={busy}
-                            onClick={() =>
-                              confirmThen(
-                                {
-                                  title: `למסור את המשמרת ל${o.volunteer}?`,
-                                  message: (
-                                    <>
-                                      <p>{when}</p>
-                                      <p className="muted">
-                                        המשמרת תעבור ל{o.volunteer}, ושאר ההתנדבויות יבוטלו.
-                                      </p>
-                                      {o.price ? (
-                                        <p>
-                                          <strong>
-                                            סוכם ₪{o.price} מ{s.assignee} ל{o.volunteer}. התשלום ביניכם, למשל בפייבוקס.
-                                          </strong>
-                                        </p>
-                                      ) : null}
-                                    </>
-                                  ),
-                                  confirmLabel: 'מסירת המשמרת',
-                                },
-                                () => api.acceptOffer(o.id),
-                                `המשמרת נמסרה ל${o.volunteer}`,
-                                true,
-                                () => {
-                                  shareOffer({
-                                    message: `אפשר לעדכן את ${o.volunteer} בוואטסאפ`,
-                                    text: offerDecisionText(s, o.volunteer, true),
-                                    label: `עדכון ל${o.volunteer}`,
-                                    phone: phoneOf(o.volunteer),
-                                  });
-                                  if (o.price && mine) payPrompt(o.volunteer, o.price);
-                                },
-                              )
-                            }
-                          >
-                            אישור
-                          </button>
-                          <button
-                            className="small"
-                            disabled={busy}
-                            onClick={() =>
-                              confirmThen(
-                                { title: `לדחות את ההתנדבות של ${o.volunteer}?`, confirmLabel: 'דחייה', danger: true },
-                                () => api.declineOffer(o.id),
-                                'ההתנדבות נדחתה',
-                                false,
-                                () =>
-                                  shareOffer({
-                                    message: `אפשר לעדכן את ${o.volunteer} בוואטסאפ`,
-                                    text: offerDecisionText(s, o.volunteer, false),
-                                    label: `עדכון ל${o.volunteer}`,
-                                    phone: phoneOf(o.volunteer),
-                                  }),
-                              )
-                            }
-                          >
-                            דחייה
-                          </button>
-                        </span>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            )}
+            {!decideFirst && decisions}
 
             {history.length > 0 && (
               <details>

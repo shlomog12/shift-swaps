@@ -150,6 +150,8 @@ Second review (after the paid swaps, notifications, phones and act-as work):
 89. Fix: accepting a volunteer offer an admin made for a name without an account gave the shift to the admin
     (the name was read from the account); a direct swap offer made that way was refused as changed. The name
     now comes from the offer itself.
+90. Shift sheet: volunteers and offers waiting for the owner (or an admin) come first, in a highlighted box,
+    right under the name; "cancel the swap request" moved to the end as a red link.
 68. Shift sheet, admin edit: "בלוח המקורי: X" when the current assignee differs, with "החזרה למקורי".
 69. The reminder time (20:00 in winter, 21:00 in summer, from the 18:00 UTC job) in the profile and the
     notifications offer; a toast when reminders are turned on or off.
