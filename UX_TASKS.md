@@ -219,7 +219,7 @@ Done in code, waiting for steps in Supabase. Order matters: database first, then
       `supabase/migrations/20261212000000_payment_confirmation.sql`. Until then "לא קיבלתי" shows an error,
       and the admin's open payments list drops a payment as soon as it is marked paid.
 
-- [ ] **Simpler paid swaps (task 80)**: SQL Editor → run all of
+- [x] (applied) **Simpler paid swaps (task 80)**: SQL Editor → run all of
       `supabase/migrations/20261214000000_simple_paid_swaps.sql`. Until then approving a paid swap still
       records a payment and sends "pay" / "received" notices, which the app no longer shows.
 - [x] (applied, works in the app) **Technical support (task 79)**: SQL Editor → run all of `supabase/migrations/20261215000000_tech_support.sql`.
