@@ -1,18 +1,41 @@
-import { addDays, formatDateRange, israelToday, monthKey, monthTitle } from '../lib/dates';
-import { useRoster } from '../lib/hooks';
+import { useState } from 'react';
+import { addDays, formatDateRange, israelToday, monthBounds, monthKey, monthTitle, shiftMonth } from '../lib/dates';
+import { useQuery } from '../lib/hooks';
+import { loadShifts } from '../lib/queries';
 import { rosterText } from '../lib/rosterText';
 import { appLink } from '../lib/share';
-import type { Shift } from '../lib/types';
-import { ShareMenuButton, type ShareOption } from './ShareDialog';
+import { ShareDialog, type ShareOption } from './ShareDialog';
+import { WhatsAppIcon } from './WhatsAppIcon';
 
-/** The calendar's share button: the coming week or the month on screen, in a dialog. */
-export function RosterShare({ month, shifts }: { month: string; shifts: Shift[] | undefined }) {
+/** Sharing the roster on WhatsApp, from the top bar on every screen: the coming week, this month or next. */
+export function RosterShareButton() {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button
+        className="mode-toggle icon-only"
+        aria-haspopup="dialog"
+        aria-label='שיתוף השבצ"ק בוואטסאפ'
+        title='שיתוף השבצ"ק'
+        onClick={() => setOpen(true)}
+      >
+        <WhatsAppIcon />
+      </button>
+      {open && <RosterShareDialog onClose={() => setOpen(false)} />}
+    </>
+  );
+}
+
+function RosterShareDialog({ onClose }: { onClose: () => void }) {
   const today = israelToday();
+  const thisMonth = monthKey(today);
+  const nextMonth = shiftMonth(thisMonth, 1);
+  const shifts = useQuery(() => loadShifts(monthBounds(thisMonth).from, monthBounds(nextMonth).to), [thisMonth]);
+  const all = shifts.data ?? [];
   const weekEnd = addDays(today, 6);
-  const week = (useRoster().upcoming.data ?? []).filter((s) => s.night >= today && s.night <= weekEnd);
-  const inMonth = (shifts ?? []).filter((s) => monthKey(s.night) === month);
 
   const options: ShareOption[] = [];
+  const week = all.filter((s) => s.night >= today && s.night <= weekEnd);
   if (week.length > 0) {
     options.push({
       label: 'השבוע הקרוב',
@@ -20,17 +43,22 @@ export function RosterShare({ month, shifts }: { month: string; shifts: Shift[] 
       text: rosterText(`שבצ"ק ${formatDateRange(today, weekEnd)}`, week, appLink()),
     });
   }
-  if (inMonth.length > 0) {
-    options.push({
-      label: `כל ${monthTitle(month)}`,
-      text: rosterText(`שבצ"ק ${monthTitle(month)}`, inMonth, appLink()),
-    });
+  for (const month of [thisMonth, nextMonth]) {
+    const inMonth = all.filter((s) => monthKey(s.night) === month);
+    if (inMonth.length > 0) {
+      options.push({
+        label: `כל ${monthTitle(month)}`,
+        text: rosterText(`שבצ"ק ${monthTitle(month)}`, inMonth, appLink()),
+      });
+    }
   }
-  if (options.length === 0) return null;
 
   return (
-    <div className="roster-share">
-      <ShareMenuButton label='שיתוף השבצ"ק' title='שיתוף השבצ"ק בוואטסאפ' options={options} />
-    </div>
+    <ShareDialog
+      title='שיתוף השבצ"ק בוואטסאפ'
+      options={options}
+      onClose={onClose}
+      note={shifts.loading && !shifts.data ? 'טוען…' : options.length === 0 ? 'אין עדיין משמרות לשתף.' : undefined}
+    />
   );
 }

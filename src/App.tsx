@@ -12,7 +12,8 @@ import { NamePicker } from './components/NamePicker';
 import { ProfileSheet } from './components/Profile';
 import { CalendarIcon, HistoryIcon, SettingsIcon, SwapIcon, UserIcon } from './components/Icons';
 import { InboxButton, InboxSheet, useInbox } from './components/Inbox';
-import { PersonPicker, PersonShiftsSheet } from './components/PersonShifts';
+import { PeopleShiftsSheet } from './components/PersonShifts';
+import { RosterShareButton } from './components/RosterShare';
 import { ShiftSheet } from './components/ShiftSheet';
 import { ViewAsPicker } from './components/ViewAs';
 import {
@@ -99,8 +100,8 @@ function Shell({ profile, email }: { profile: Profile; email: string }) {
   const [profileOpen, setProfileOpen] = useState(false);
   const [inboxOpen, setInboxOpen] = useState(false);
   // "Whose shifts?": the picker, then that person's upcoming shifts.
-  const [pickingPerson, setPickingPerson] = useState(false);
-  const [person, setPerson] = useState<string | null>(null);
+  // "Whose shifts?": open, and on whom (undefined: the people chosen last time).
+  const [people, setPeople] = useState<{ initial?: string } | null>(null);
   const online = useOnline();
   useEffect(clearSharedShift, []);
   // Admins can switch to the regular user's view; the server still knows they are an admin.
@@ -136,14 +137,11 @@ function Shell({ profile, email }: { profile: Profile; email: string }) {
       profile: { ...shown, is_admin: isAdmin },
       email: viewing ? (actingUser?.email ?? '') : email,
       isMine: (assignee) => sameName(assignee, shown.display_name),
-      openShift: (night, slot) => {
-        setPerson(null);
-        setOpen({ night, slot });
-      },
+      // A shift opens on top of "whose shifts", so closing it comes back there.
+      openShift: (night, slot) => setOpen({ night, slot }),
       openPerson: (name) => {
         setOpen(null);
-        if (name) setPerson(name);
-        else setPickingPerson(true);
+        setPeople({ initial: name });
       },
       readOnly,
       actingFor: viewing,
@@ -246,6 +244,7 @@ function Shell({ profile, email }: { profile: Profile; email: string }) {
       <header className={isAdmin ? 'top-bar admin-mode' : 'top-bar'}>
         <span className="app-title">משמרות וחילופים</span>
         <span className="user">
+          <RosterShareButton />
           {inbox.data && !unregistered && <InboxButton items={inbox.data} onOpen={() => setInboxOpen(true)} />}
           <button className="user-button" onClick={() => setProfileOpen(true)} aria-label="פרופיל והגדרות">
             <UserIcon size={18} /> {profile.display_name ?? SYSTEM_ADMIN_LABEL}
@@ -349,24 +348,12 @@ function Shell({ profile, email }: { profile: Profile; email: string }) {
           }
         />
       )}
-      {pickingPerson && (
-        <PersonPicker
-          onPick={(name) => {
-            setPickingPerson(false);
-            setPerson(name);
-          }}
-          onClose={() => setPickingPerson(false)}
-        />
-      )}
-      {person && (
-        <PersonShiftsSheet
-          key={person}
-          name={person}
-          onClose={() => setPerson(null)}
-          onChangePerson={() => {
-            setPerson(null);
-            setPickingPerson(true);
-          }}
+      {people && (
+        <PeopleShiftsSheet
+          key={people.initial ?? ''}
+          initial={people.initial}
+          covered={Boolean(open)}
+          onClose={() => setPeople(null)}
         />
       )}
       {inboxOpen && <InboxSheet items={inbox.data ?? undefined} onClose={() => setInboxOpen(false)} />}

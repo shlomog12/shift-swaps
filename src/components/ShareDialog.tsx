@@ -24,7 +24,18 @@ export function ShareMenuButton({ label, title, options }: { label: string; titl
   );
 }
 
-function ShareDialog({ title, options, onClose }: { title: string; options: ShareOption[]; onClose: () => void }) {
+export function ShareDialog({
+  title,
+  options,
+  onClose,
+  note,
+}: {
+  title: string;
+  options: ShareOption[];
+  onClose: () => void;
+  /** Shown instead of the options, e.g. while they load. */
+  note?: string;
+}) {
   const ref = useRef<HTMLDivElement>(null);
   useFocusTrap(ref);
 
@@ -47,6 +58,7 @@ function ShareDialog({ title, options, onClose }: { title: string; options: Shar
       >
         <h2 id="share-dialog-title">{title}</h2>
         <p className="muted small">נפתחת הודעה מוכנה בוואטסאפ, ושם בוחרים למי לשלוח.</p>
+        {note && <p className="small">{note}</p>}
         <div className="share-options">
           {options.map((o) => (
             <div key={o.label} className="share-option" onClick={onClose}>

@@ -143,6 +143,10 @@ Second review (after the paid swaps, notifications, phones and act-as work):
     shows "<admin> בשם <name>". Phone and notifications stay hidden then; the bar says the person is not in the
     app yet. Once someone claims the name, acting for it uses their account. Their pending offers made this
     way stay under the admin's account (an admin can withdraw them).
+87. "המשמרות של…" is one sheet: search and tap names to add or remove several people, their upcoming shifts
+    right below as the choice changes, the choice kept for next time; a shift opened from it comes back to it.
+88. Sharing the roster moved to the top bar (WhatsApp icon beside the bell, on every screen): the coming week,
+    this month or next month.
 68. Shift sheet, admin edit: "בלוח המקורי: X" when the current assignee differs, with "החזרה למקורי".
 69. The reminder time (20:00 in winter, 21:00 in summer, from the 18:00 UTC job) in the profile and the
     notifications offer; a toast when reminders are turned on or off.

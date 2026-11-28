@@ -20,7 +20,6 @@ import {
 import { useMe, useQuery, useRoster, type Me } from '../lib/hooks';
 import { loadShifts } from '../lib/queries';
 import type { Shift } from '../lib/types';
-import { RosterShare } from './RosterShare';
 import { swipeMonthStep } from '../lib/swipe';
 import { ShiftCell, shiftClasses } from './ShiftCell';
 import { DecisionsCard, NextShiftCard } from './Summary';
@@ -163,7 +162,6 @@ export function Calendar() {
           </button>
         )}
       </div>
-      <RosterShare month={month} shifts={shifts.data} />
 
       {showPlan && (
         <p className="plan-banner small" role="status">

@@ -2427,3 +2427,51 @@ label + .toggle-row,
   padding-inline: 0;
   margin-bottom: 0.3rem;
 }
+
+/* "המשמרות של…": names to pick, the chosen ones, and their shifts right below */
+.name-list.people-list {
+  max-height: 28vh;
+  margin: 0.6rem 0;
+}
+
+.picked-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.5rem 0;
+  border-top: 1px solid var(--border);
+}
+
+.picked-row .chip.small {
+  padding: 0.2rem 0.65rem;
+  font-size: 0.85rem;
+  min-height: 32px;
+}
+
+.people-results {
+  border-top: 1px solid var(--border);
+  padding-top: 0.5rem;
+}
+
+/* Top bar with share, inbox and profile: the title gives way on narrow phones. */
+.top-bar {
+  gap: 0.5rem;
+}
+
+.top-bar .app-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.top-bar .user {
+  flex: none;
+}
+
+@media (max-width: 400px) {
+  .top-bar .user {
+    gap: 0.35rem;
+  }
+}
