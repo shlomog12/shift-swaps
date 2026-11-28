@@ -139,7 +139,10 @@ export function shiftEvent(shift: Shift, link: string): ShiftEvent {
   return {
     key: `${shift.night}_${shift.slot}`,
     summary: `שמירה ${clean(SLOT_HOURS[shift.slot])}${shift.swap_requested ? ' · בקשת חילוף' : ''}`,
-    description: `${nightLabel(shift.night)}.${shift.swap_requested ? '\nיש בקשת חילוף פתוחה על המשמרת.' : ''}\nלחילופים ולפרטים: ${link}`,
+    description:
+      `${nightLabel(shift.night)}.${shift.swap_requested ? '\nיש בקשת חילוף פתוחה על המשמרת.' : ''}\n` +
+      `לחילופים ולפרטים: ${link}\n\n` +
+      'האירוע מתעדכן מאפליקציית המשמרות. שינוי או מחיקה כאן לא משנים את המשמרת, והאפליקציה תחזיר את האירוע כמו שהוא.',
     start: `${shift.night}T${from}`,
     end: `${shift.night}T${to}`,
   };
@@ -162,8 +165,11 @@ export function planSync(existing: { id: string; key: string; summary: string; d
   const change = wanted
     .filter((w) => byKey.has(w.key))
     .map((w) => ({ id: byKey.get(w.key)!.id, event: w, old: byKey.get(w.key)! }))
-    // The time is fixed by the shift (the key); only the text can change (e.g. a swap request opened).
-    .filter(({ event, old }) => event.summary !== old.summary || event.description !== old.description)
+    // Anything edited in the calendar (text or time) is put back to what the app says.
+    .filter(
+      ({ event, old }) =>
+        event.summary !== old.summary || event.description !== old.description || event.start !== old.start || event.end !== old.end,
+    )
     .map(({ id, event }) => ({ id, event }));
   const remove = existing.filter((e) => !wantedKeys.has(e.key)).map((e) => e.id);
   return { add, change, remove };
@@ -212,8 +218,8 @@ export async function syncShifts(token: string, mine: ShiftEvent[], from: string
       key: e.extendedProperties!.private!.shift,
       summary: e.summary ?? '',
       description: e.description ?? '',
-      start: (e.start?.dateTime ?? '').slice(0, 19),
-      end: (e.end?.dateTime ?? '').slice(0, 19),
+      start: israelLocal(e.start?.dateTime),
+      end: israelLocal(e.end?.dateTime),
     }));
   const { add, change, remove } = planSync(existing, mine);
   for (const e of add) await call(token, API, { method: 'POST', body: body(e) });
@@ -226,4 +232,22 @@ export async function syncShifts(token: string, mine: ShiftEvent[], from: string
 export async function removeAll(token: string, from: string): Promise<number> {
   const { removed } = await syncShifts(token, [], from);
   return removed;
+}
+
+const ISRAEL = new Intl.DateTimeFormat('sv-SE', {
+  timeZone: 'Asia/Jerusalem',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+  second: '2-digit',
+  hour12: false,
+});
+
+/** A Google date-time (any offset) as Israel wall time, "2026-12-02T03:00:00"; empty for an all-day event. */
+export function israelLocal(dateTime: string | undefined): string {
+  if (!dateTime) return '';
+  const at = new Date(dateTime);
+  return Number.isNaN(at.getTime()) ? '' : ISRAEL.format(at).replace(' ', 'T');
 }

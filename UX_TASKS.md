@@ -174,6 +174,8 @@ Second review (after the paid swaps, notifications, phones and act-as work):
     upcoming shifts into my primary calendar, marked so only the app's own events are touched. It syncs when the
     app opens (silent sign-in) and whenever my shifts change; "stop" can also remove them. The subscription
     (feed) stays for iPhone and other calendars, with a note that Google refreshes it only every few hours.
+    One way only: the calendar is for viewing. Nothing edited there changes a shift; at the next sync the app
+    puts back any event that was edited (text or time) or deleted, and each event says so.
 68. Shift sheet, admin edit: "בלוח המקורי: X" when the current assignee differs, with "החזרה למקורי".
 69. The reminder time (20:00 in winter, 21:00 in summer, from the 18:00 UTC job) in the profile and the
     notifications offer; a toast when reminders are turned on or off.

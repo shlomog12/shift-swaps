@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { planSync, shiftEvent } from './gcalSync';
+import { israelLocal, planSync, shiftEvent } from './gcalSync';
 import type { Shift } from './types';
 
 const shift = (night: string, slot: 1 | 2, swap = false): Shift =>
@@ -35,5 +35,26 @@ describe('planSync', () => {
   it('does nothing when the calendar is already right', () => {
     const existing = wanted.map((e, i) => ({ id: String(i), ...e }));
     expect(planSync(existing, wanted)).toEqual({ add: [], change: [], remove: [] });
+  });
+});
+
+describe('israelLocal', () => {
+  it('reads any offset as Israel time', () => {
+    expect(israelLocal('2026-12-02T03:00:00+02:00')).toBe('2026-12-02T03:00:00');
+    expect(israelLocal('2026-12-02T01:00:00Z')).toBe('2026-12-02T03:00:00');
+    expect(israelLocal(undefined)).toBe('');
+  });
+});
+
+describe('planSync, edits in the calendar', () => {
+  it('puts back an event whose time was moved', () => {
+    const e = shiftEvent(shift('2026-12-02', 1), 'l');
+    const plan = planSync([{ id: 'a', ...e, start: '2026-12-02T05:00:00' }], [e]);
+    expect(plan.change.map((c) => c.id)).toEqual(['a']);
+  });
+
+  it('adds back an event that was deleted', () => {
+    const e = shiftEvent(shift('2026-12-02', 1), 'l');
+    expect(planSync([], [e]).add).toHaveLength(1);
   });
 });
