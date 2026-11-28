@@ -166,6 +166,9 @@ Second review (after the paid swaps, notifications, phones and act-as work):
 92. Open shifts stop at the last night with someone on it: empty nights after it (created ahead) are not built yet
     and no longer show as open (swaps board, next-shift card, the admin's open-this-week alert). The board says
     "the roster is built up to <date>".
+93. Open shifts are for admins only: the board's "open shifts" section, the "there are X open shifts" hint and
+    the list filter "פנויות" are hidden from regular users (and in user mode). The calendar still shows an empty
+    shift as "פנוי", and anyone can still take it from its sheet.
 68. Shift sheet, admin edit: "בלוח המקורי: X" when the current assignee differs, with "החזרה למקורי".
 69. The reminder time (20:00 in winter, 21:00 in summer, from the 18:00 UTC job) in the profile and the
     notifications offer; a toast when reminders are turned on or off.

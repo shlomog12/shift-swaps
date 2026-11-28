@@ -201,7 +201,7 @@ export function Calendar() {
 
       {view === 'list' && (
         <div className="filters">
-          {FILTERS.filter(([value]) => named || value !== 'mine').map(([value, label]) => (
+          {FILTERS.filter(([value]) => (named || value !== 'mine') && (me.profile.is_admin || value !== 'open')).map(([value, label]) => (
             <button key={value} className={filter === value ? 'chip selected' : 'chip'} onClick={() => setFilter(value)}>
               {label}
             </button>

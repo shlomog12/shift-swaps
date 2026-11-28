@@ -134,14 +134,19 @@ export function Board() {
         render={(s) => <ShiftListItem key={`${s.night}/${s.slot}`} shift={s} note={swapNote(s)} />}
       />
 
-      <h2>משמרות פנויות</h2>
-      {until && <p className="muted small">הלוח בנוי עד {formatDate(until)} ({nightLabel(until)}).</p>}
-      {shifts.data && open.length === 0 && <p className="empty">אין משמרות פנויות.</p>}
-      <ByWeek shifts={openVisible} render={(s) => <ShiftListItem key={`${s.night}/${s.slot}`} shift={s} />} />
-      {openHidden > 0 && (
-        <button className="link center" onClick={() => setShowAllOpen(true)}>
-          {openHidden === 1 ? 'הצגת עוד משמרת פנויה אחת' : `הצגת עוד ${openHidden} משמרות פנויות`}
-        </button>
+      {/* Open shifts are rare (someone left) and the admins find a replacement: shown to admins only. */}
+      {me.profile.is_admin && (
+        <>
+          <h2>משמרות פנויות</h2>
+          {until && <p className="muted small">הלוח בנוי עד {formatDate(until)} ({nightLabel(until)}).</p>}
+          {shifts.data && open.length === 0 && <p className="empty">אין משמרות פנויות.</p>}
+          <ByWeek shifts={openVisible} render={(s) => <ShiftListItem key={`${s.night}/${s.slot}`} shift={s} />} />
+          {openHidden > 0 && (
+            <button className="link center" onClick={() => setShowAllOpen(true)}>
+              {openHidden === 1 ? 'הצגת עוד משמרת פנויה אחת' : `הצגת עוד ${openHidden} משמרות פנויות`}
+            </button>
+          )}
+        </>
       )}
     </div>
   );
