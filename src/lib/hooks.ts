@@ -90,6 +90,8 @@ export interface Me {
   email: string;
   isMine: (assignee: string | null) => boolean;
   openShift: (night: string, slot: Slot) => void;
+  /** Shows all upcoming shifts of a roster name; without a name, asks whose first. */
+  openPerson: (name?: string) => void;
   /** Set while an admin views a roster name nobody has claimed yet: everything is shown, nothing can be done. */
   readOnly: string | null;
   /** The roster name an admin is acting as or viewing; null for the signed-in user's own view. */

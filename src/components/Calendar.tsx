@@ -25,7 +25,7 @@ import { swipeMonthStep } from '../lib/swipe';
 import { ShiftCell, shiftClasses } from './ShiftCell';
 import { DecisionsCard, NextShiftCard } from './Summary';
 import { SkeletonGrid, SkeletonList } from './Skeleton';
-import { ChevronLeftIcon, ChevronRightIcon, MoreIcon } from './Icons';
+import { ChevronLeftIcon, ChevronRightIcon, MoreIcon, SearchIcon } from './Icons';
 import { dayMarks, hebrewDate, hebrewDay, hebrewMonthsBetween } from '../lib/hebrewDate';
 import { useHebrewDates } from '../lib/hebrewSetting';
 import { HebrewLine, HolidayTag } from './HolidayTag';
@@ -154,6 +154,9 @@ export function Calendar() {
           </button>
         </div>
         {canPlan && <PlanMenu showPlan={showPlan} onChoose={choosePlanView} />}
+        <button className="chip person-search" onClick={() => me.openPerson()}>
+          <SearchIcon size={16} /> המשמרות של…
+        </button>
         {month !== monthKey(today) && (
           <button className="link" onClick={() => goToMonth(monthKey(today))}>
             היום

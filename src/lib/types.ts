@@ -114,7 +114,7 @@ export const MAX_SWAP_PRICE = 500;
 
 export const MIN_SWAP_PRICE = 10;
 /** Quick picks next to the amount field. */
-export const PRICE_PRESETS = [100, 200, 250, 300];
+export const PRICE_PRESETS = [150, 250, 300, 350];
 
 /** An entry in the in-app inbox: the same notices that go out as phone notifications. */
 export interface AppNotification {

@@ -163,6 +163,11 @@ export function ShiftSheet({ target, onClose }: { target: ShiftKey; onClose: () 
               {s.swap_requested && <PriceTag price={s.swap_price} />}
               {started && <span className="tag">עברה</span>}
             </div>
+            {s.assignee && (
+              <button className="link small person-link" onClick={() => me.openPerson(s.assignee!)}>
+                {mine ? 'כל המשמרות שלי' : `כל המשמרות של ${s.assignee}`}
+              </button>
+            )}
             {s.swap_requested && s.swap_note && <NoteLine note={s.swap_note} />}
             {!mine && s.assignee && !started && ownerRegistered === false && (
               <p className="muted small">

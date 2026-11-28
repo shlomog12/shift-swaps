@@ -2415,3 +2415,15 @@ label + .toggle-row,
   margin: 0.3rem 0;
   padding-inline-start: 1.2rem;
 }
+
+.chip.person-search {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.person-link {
+  display: inline-block;
+  padding-inline: 0;
+  margin-bottom: 0.3rem;
+}

@@ -132,6 +132,12 @@ Second review (after the paid swaps, notifications, phones and act-as work):
     Swap requests cancelled by an assignment are not brought back.
 65. "בניית לוח": next roster first, then nights; "restore the original roster from history" folded under
     "מתקדם".
+83. Reset the swaps: under "מתקדם" in board building, puts the actual roster back to the original for a range
+    (default from today; shifts that started are left alone), with a preview, a typed "איפוס", and a backup CSV
+    of the actual roster downloaded first (re-import it to undo).
+84. Anyone's shifts: "המשמרות של…" in the calendar toolbar (searchable names) and "כל המשמרות של X" in a
+    shift sheet open that person's upcoming shifts by week, with a WhatsApp button.
+85. Paid swap quick amounts: ₪150 / 250 / 300 / 350 (default ₪250).
 68. Shift sheet, admin edit: "בלוח המקורי: X" when the current assignee differs, with "החזרה למקורי".
 69. The reminder time (20:00 in winter, 21:00 in summer, from the 18:00 UTC job) in the profile and the
     notifications offer; a toast when reminders are turned on or off.

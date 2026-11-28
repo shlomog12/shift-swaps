@@ -12,6 +12,7 @@ import { NamePicker } from './components/NamePicker';
 import { ProfileSheet } from './components/Profile';
 import { CalendarIcon, HistoryIcon, SettingsIcon, SwapIcon, UserIcon } from './components/Icons';
 import { InboxButton, InboxSheet, useInbox } from './components/Inbox';
+import { PersonPicker, PersonShiftsSheet } from './components/PersonShifts';
 import { ShiftSheet } from './components/ShiftSheet';
 import { ViewAsPicker } from './components/ViewAs';
 import {
@@ -97,6 +98,9 @@ function Shell({ profile, email }: { profile: Profile; email: string }) {
   const [open, setOpen] = useState<ShiftKey | null>(readSharedShift);
   const [profileOpen, setProfileOpen] = useState(false);
   const [inboxOpen, setInboxOpen] = useState(false);
+  // "Whose shifts?": the picker, then that person's upcoming shifts.
+  const [pickingPerson, setPickingPerson] = useState(false);
+  const [person, setPerson] = useState<string | null>(null);
   const online = useOnline();
   useEffect(clearSharedShift, []);
   // Admins can switch to the regular user's view; the server still knows they are an admin.
@@ -128,7 +132,15 @@ function Shell({ profile, email }: { profile: Profile; email: string }) {
       profile: { ...shown, is_admin: isAdmin },
       email: viewing ? (actingUser?.email ?? '') : email,
       isMine: (assignee) => sameName(assignee, shown.display_name),
-      openShift: (night, slot) => setOpen({ night, slot }),
+      openShift: (night, slot) => {
+        setPerson(null);
+        setOpen({ night, slot });
+      },
+      openPerson: (name) => {
+        setOpen(null);
+        if (name) setPerson(name);
+        else setPickingPerson(true);
+      },
       readOnly,
       actingFor: viewing,
     }),
@@ -307,6 +319,26 @@ function Shell({ profile, email }: { profile: Profile; email: string }) {
                 }
               : undefined
           }
+        />
+      )}
+      {pickingPerson && (
+        <PersonPicker
+          onPick={(name) => {
+            setPickingPerson(false);
+            setPerson(name);
+          }}
+          onClose={() => setPickingPerson(false)}
+        />
+      )}
+      {person && (
+        <PersonShiftsSheet
+          key={person}
+          name={person}
+          onClose={() => setPerson(null)}
+          onChangePerson={() => {
+            setPerson(null);
+            setPickingPerson(true);
+          }}
         />
       )}
       {inboxOpen && <InboxSheet items={inbox.data ?? undefined} onClose={() => setInboxOpen(false)} />}

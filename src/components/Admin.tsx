@@ -15,6 +15,7 @@ import { MoreIcon } from './Icons';
 import { ContinuationPanel } from './ContinuationPanel';
 import { ExportPanel } from './ExportPanel';
 import { PlanPanel } from './PlanPanel';
+import { ResetSwapsPanel } from './ResetSwapsPanel';
 import { OpenSoonAlert, ReportsPanel } from './Reports';
 import { SkeletonList } from './Skeleton';
 
@@ -73,8 +74,9 @@ export function Admin() {
             {/* Rare, and it cannot be undone: folded away below the everyday tools. */}
             <details className="advanced">
               <summary>
-                <strong>מתקדם:</strong> בדיקה ותיקון של הלוח המקורי
+                <strong>מתקדם:</strong> איפוס החילופים, ובדיקה של הלוח המקורי
               </summary>
+              <ResetSwapsPanel />
               <PlanPanel />
             </details>
           </>
