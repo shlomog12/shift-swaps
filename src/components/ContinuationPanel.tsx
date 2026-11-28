@@ -144,7 +144,6 @@ export function ContinuationPanel() {
     if (!defaults || start) return;
     setStart(defaults.start);
   }, [defaults, start]);
-  const isDefault = Boolean(defaults && start === defaults.start && months === DEFAULT_MONTHS && !customFrom);
 
   const effectiveStart = start;
   const end = start ? addDays(addMonths(start, months), -1) : '';
@@ -358,13 +357,6 @@ export function ContinuationPanel() {
           )}
           {from && to && sourceShifts.length === 0 && (
             <p className="warning-note small">אין משמרות בתקופה הזאת, אז אין סדר להמשיך. כדאי לבחור תאריך התחלה אחר.</p>
-          )}
-          {defaults && !isDefault && (
-            <p className="small">
-              <button className="link small" onClick={applyDefaults}>
-                חזרה לברירת המחדל: מ־{formatLongDate(defaults.start)}, לשלושה חודשים
-              </button>
-            </p>
           )}
           <label className="toggle-row">
             <input type="checkbox" checked={swapSlots} onChange={(e) => changed(setSwapSlots)(e.target.checked)} />
