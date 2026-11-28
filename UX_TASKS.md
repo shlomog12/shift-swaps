@@ -238,7 +238,7 @@ Done in code, waiting for steps in Supabase. Order matters: database first, then
 - [x] (applied) **Simpler paid swaps (task 80)**: SQL Editor → run all of
       `supabase/migrations/20261214000000_simple_paid_swaps.sql`. Until then approving a paid swap still
       records a payment and sends "pay" / "received" notices, which the app no longer shows.
-- [ ] **Act for names without an account (task 86)**: SQL Editor → run all of
+- [x] (applied) **Act for names without an account (task 86)**: SQL Editor → run all of
       `supabase/migrations/20261216000000_act_as_unregistered.sql`. Until then such a name is view only, as before.
 - [x] (applied, works in the app) **Technical support (task 79)**: SQL Editor → run all of `supabase/migrations/20261215000000_tech_support.sql`.
       Then in the app: ניהול → משתמשים → your account → "הגדרה כתומך טכני", and make sure your profile has
