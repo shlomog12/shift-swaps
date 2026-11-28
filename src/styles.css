@@ -2410,3 +2410,8 @@ label + .toggle-row,
   font-size: 0.9rem;
   margin-bottom: 1.1rem;
 }
+
+.plain-list {
+  margin: 0.3rem 0;
+  padding-inline-start: 1.2rem;
+}

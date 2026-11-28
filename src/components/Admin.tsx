@@ -73,7 +73,7 @@ export function Admin() {
             {/* Rare, and it cannot be undone: folded away below the everyday tools. */}
             <details className="advanced">
               <summary>
-                <strong>מתקדם:</strong> שחזור הלוח המקורי מההיסטוריה
+                <strong>מתקדם:</strong> בדיקה ותיקון של הלוח המקורי
               </summary>
               <PlanPanel />
             </details>

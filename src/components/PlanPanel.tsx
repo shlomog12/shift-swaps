@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { api } from '../lib/api';
-import { formatDate, SLOT_HOURS } from '../lib/dates';
+import { formatDate, israelToday, SLOT_HOURS } from '../lib/dates';
 import { useAction } from '../lib/hooks';
 import { reconstructPlan, type PlanRow } from '../lib/plan';
 import { loadAllAudit, loadAllShifts } from '../lib/queries';
@@ -15,6 +15,7 @@ interface Change extends PlanRow {
 const SHOWN = 150;
 const MIGRATION_MISSING = 'missing';
 const CHUNK = 1500;
+const SWAPPED_SHOWN = 5;
 
 /**
  * The original roster: what the admin planned, before swaps. Rebuilds it from the history, shows what would
@@ -22,6 +23,8 @@ const CHUNK = 1500;
  */
 export function PlanPanel() {
   const [changes, setChanges] = useState<Change[] | null>(null);
+  // Shifts someone else does now than the original says (swaps and takes): expected, and not "to fix".
+  const [swapped, setSwapped] = useState<Change[]>([]);
   const [loading, setLoading] = useState(false);
   const [all, setAll] = useState(false);
   const { busy, error, setError, run } = useAction();
@@ -38,6 +41,12 @@ export function PlanPanel() {
         return;
       }
       const byKey = new Map(shifts.map((s) => [`${s.night}/${s.slot}`, s]));
+      const today = israelToday();
+      setSwapped(
+        shifts
+          .filter((s) => s.night >= today && (s.planned_assignee ?? '').toLowerCase() !== (s.assignee ?? '').toLowerCase())
+          .map((s) => ({ night: s.night, slot: s.slot, name: s.planned_assignee ?? null, before: null, actual: s.assignee })),
+      );
       const rebuilt = reconstructPlan(shifts, history);
       setChanges(
         rebuilt
@@ -94,11 +103,11 @@ export function PlanPanel() {
 
   return (
     <section className="card">
-      <h2>הלוח המקורי</h2>
+      <h2>בדיקה ותיקון של הלוח המקורי</h2>
       <p className="muted small">
-        הלוח המקורי הוא מה שנקבע בייבוא, בבניית הלוח או בעריכה שסומנה "גם בלוח המקורי". לקיחת משמרות וחילופים לא
-        משנים אותו, ולכן הוא הבסיס ללוח הבא. כאן אפשר לשחזר אותו מההיסטוריה: מתחילים מהמצב הנוכחי ומבטלים, אחורה
-        בזמן, כל חילוף ולקיחה עד הייבוא או הבנייה של אותו לילה.
+        הלוח המקורי הוא מה שנקבע בייבוא, בבניית הלוח או בעריכה שסומנה "גם בלוח המקורי". חילופים ולקיחות לא משנים
+        אותו, ולכן הוא הבסיס ללוח הבא. הכלי הזה בודק שהלוח המקורי נשמר נכון: הוא בונה אותו מחדש מההיסטוריה (מבטל
+        אחורה כל חילוף ולקיחה) ומשווה. ברוב המקרים אין מה לתקן.
       </p>
       <button className="primary" disabled={loading || busy} onClick={analyze}>
         שחזור מההיסטוריה (תצוגה מקדימה)
@@ -112,7 +121,29 @@ export function PlanPanel() {
         error && <p className="error">{error}</p>
       )}
 
-      {changes && changes.length === 0 && <p className="success">הלוח המקורי כבר תואם להיסטוריה. אין מה לעדכן.</p>}
+      {changes && changes.length === 0 && (
+        <>
+          <p className="success">הלוח המקורי שמור נכון, ואין בו מה לתקן.</p>
+          {swapped.length > 0 && (
+            <div className="small">
+              <p>
+                זה לא אומר שאין חילופים: חילופים ולקיחות משנים רק את השיבוץ בפועל, והלוח המקורי נשאר כמו שהיה.{' '}
+                {swapped.length === 1 ? 'משמרת אחת מהיום והלאה' : `${swapped.length} משמרות מהיום והלאה`} נעשות עכשיו
+                על ידי מישהו אחר מהלוח המקורי
+                {swapped.length > SWAPPED_SHOWN ? `, למשל:` : ':'}
+              </p>
+              <ul className="plain-list">
+                {swapped.slice(0, SWAPPED_SHOWN).map((c) => (
+                  <li key={`${c.night}/${c.slot}`}>
+                    {formatDate(c.night)} {SLOT_HOURS[c.slot]}: במקור {c.name ?? 'פנוי'}, בפועל {c.actual ?? 'פנוי'}
+                  </li>
+                ))}
+              </ul>
+              <p className="muted">את כולן אפשר לראות ביומן: ⋯ ← הלוח המקורי.</p>
+            </div>
+          )}
+        </>
+      )}
       {changes && changes.length > 0 && (
         <>
           <p className="small">
