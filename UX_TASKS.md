@@ -245,7 +245,7 @@ Done in code, waiting for steps in Supabase. Order matters: database first, then
 - [x] (applied) **Simpler paid swaps (task 80)**: SQL Editor → run all of
       `supabase/migrations/20261214000000_simple_paid_swaps.sql`. Until then approving a paid swap still
       records a payment and sends "pay" / "received" notices, which the app no longer shows.
-- [ ] **Accepting for names without an account (task 89)**: SQL Editor → run all of
+- [x] (applied) **Accepting for names without an account (task 89)**: SQL Editor → run all of
       `supabase/migrations/20261217000000_accept_for_unregistered.sql`.
 - [x] (applied) **Act for names without an account (task 86)**: SQL Editor → run all of
       `supabase/migrations/20261216000000_act_as_unregistered.sql`. Until then such a name is view only, as before.
