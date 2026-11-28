@@ -1,0 +1,229 @@
+/**
+ * Instant sync of my shifts into my own Google Calendar, from the browser (the same approach as luach-il):
+ * Google Identity Services gives a short-lived access token for the Calendar API, kept for this session only;
+ * nothing is stored on the server. The app writes the events itself, so my own actions show at once, and
+ * changes made by others while the app was closed show the moment the app opens (the token renews silently
+ * while the user is signed into Google in this browser).
+ *
+ * Events go to the primary calendar, marked with a private property so the app finds and updates only its own.
+ */
+import { SLOT_HOURS, nightLabel } from './dates';
+import type { Shift, Slot } from './types';
+
+/** The OAuth client of the Google Cloud project (public by design; the origin must be authorised there). */
+export const GOOGLE_CLIENT_ID =
+  (import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined) ||
+  '964103737504-s8r1hp6o18plebl7nsh26u8okkb2hauo.apps.googleusercontent.com';
+const SCOPE = 'https://www.googleapis.com/auth/calendar.events';
+const API = 'https://www.googleapis.com/calendar/v3/calendars/primary/events';
+const APP_TAG = 'shift-swaps';
+
+const ON_KEY = 'gcal-sync';
+const TOKEN_KEY = 'gcal-sync-token';
+const EXPIRY_KEY = 'gcal-sync-expiry';
+
+/** Whether the user turned the sync on (in this browser). */
+export function syncEnabled(): boolean {
+  return localStorage.getItem(ON_KEY) === 'on';
+}
+
+export function validToken(): string | null {
+  const token = sessionStorage.getItem(TOKEN_KEY);
+  const expiry = Number(sessionStorage.getItem(EXPIRY_KEY) ?? 0);
+  return token && Date.now() < expiry - 60_000 ? token : null;
+}
+
+interface TokenResponse {
+  access_token?: string;
+  expires_in?: number;
+  scope?: string;
+  error?: string;
+}
+
+interface TokenClient {
+  requestAccessToken: (overrides?: { prompt?: string }) => void;
+}
+
+declare global {
+  interface Window {
+    google?: {
+      accounts: {
+        oauth2: {
+          initTokenClient: (config: {
+            client_id: string;
+            scope: string;
+            callback: (resp: TokenResponse) => void;
+            error_callback?: (err: unknown) => void;
+          }) => TokenClient;
+          revoke: (token: string, done?: () => void) => void;
+        };
+      };
+    };
+  }
+}
+
+let gisLoading: Promise<void> | null = null;
+
+/** Loads Google Identity Services once. */
+export function loadGis(): Promise<void> {
+  if (window.google?.accounts?.oauth2) return Promise.resolve();
+  gisLoading ??= new Promise((resolve, reject) => {
+    const script = document.createElement('script');
+    script.src = 'https://accounts.google.com/gsi/client';
+    script.async = true;
+    script.onload = () => resolve();
+    script.onerror = () => {
+      gisLoading = null;
+      reject(new Error('לא הצלחנו להתחבר לגוגל. כדאי לבדוק את החיבור לאינטרנט.'));
+    };
+    document.head.append(script);
+  });
+  return gisLoading;
+}
+
+/**
+ * Gets an access token. `interactive` shows Google's consent popup (must run from a tap); otherwise it tries
+ * silently and fails if the user is not signed into Google in this browser or has not agreed before.
+ */
+export async function requestToken(interactive: boolean): Promise<string> {
+  const ready = validToken();
+  if (ready) return ready;
+  await loadGis();
+  return new Promise((resolve, reject) => {
+    const client = window.google!.accounts.oauth2.initTokenClient({
+      client_id: GOOGLE_CLIENT_ID,
+      scope: SCOPE,
+      callback: (resp) => {
+        if (resp.error || !resp.access_token) {
+          reject(new Error(interactive ? 'החיבור לגוגל לא אושר.' : 'silent'));
+          return;
+        }
+        if (!(resp.scope ?? '').split(' ').includes(SCOPE)) {
+          reject(new Error('צריך לאשר לאפליקציה לנהל אירועים ביומן כדי לסנכרן.'));
+          return;
+        }
+        sessionStorage.setItem(TOKEN_KEY, resp.access_token);
+        sessionStorage.setItem(EXPIRY_KEY, String(Date.now() + (resp.expires_in ?? 3600) * 1000));
+        resolve(resp.access_token);
+      },
+      error_callback: () => reject(new Error(interactive ? 'החלון של גוגל נסגר לפני האישור.' : 'silent')),
+    });
+    client.requestAccessToken({ prompt: interactive ? 'consent' : '' });
+  });
+}
+
+export function setSyncEnabled(on: boolean) {
+  localStorage.setItem(ON_KEY, on ? 'on' : 'off');
+  if (!on) {
+    const token = sessionStorage.getItem(TOKEN_KEY);
+    sessionStorage.removeItem(TOKEN_KEY);
+    sessionStorage.removeItem(EXPIRY_KEY);
+    if (token) window.google?.accounts?.oauth2.revoke(token);
+  }
+}
+
+/** What one shift looks like in the calendar. */
+export interface ShiftEvent {
+  key: string; // "2026-12-02_1"
+  summary: string;
+  description: string;
+  start: string; // local date-time in Israel
+  end: string;
+}
+
+const TIMES: Record<Slot, [string, string]> = { 1: ['00:00:00', '03:00:00'], 2: ['03:00:00', '06:00:00'] };
+const clean = (s: string) => s.replace(/[⁠⁦⁩]/g, '');
+
+export function shiftEvent(shift: Shift, link: string): ShiftEvent {
+  const [from, to] = TIMES[shift.slot];
+  return {
+    key: `${shift.night}_${shift.slot}`,
+    summary: `שמירה ${clean(SLOT_HOURS[shift.slot])}${shift.swap_requested ? ' · בקשת חילוף' : ''}`,
+    description: `${nightLabel(shift.night)}.${shift.swap_requested ? '\nיש בקשת חילוף פתוחה על המשמרת.' : ''}\nלחילופים ולפרטים: ${link}`,
+    start: `${shift.night}T${from}`,
+    end: `${shift.night}T${to}`,
+  };
+}
+
+interface GEvent {
+  id: string;
+  summary?: string;
+  description?: string;
+  start?: { dateTime?: string };
+  end?: { dateTime?: string };
+  extendedProperties?: { private?: Record<string, string> };
+}
+
+/** The changes that bring the calendar to `wanted`: what to add, change and remove. */
+export function planSync(existing: { id: string; key: string; summary: string; description: string; start: string; end: string }[], wanted: ShiftEvent[]) {
+  const byKey = new Map(existing.map((e) => [e.key, e]));
+  const wantedKeys = new Set(wanted.map((w) => w.key));
+  const add = wanted.filter((w) => !byKey.has(w.key));
+  const change = wanted
+    .filter((w) => byKey.has(w.key))
+    .map((w) => ({ id: byKey.get(w.key)!.id, event: w, old: byKey.get(w.key)! }))
+    // The time is fixed by the shift (the key); only the text can change (e.g. a swap request opened).
+    .filter(({ event, old }) => event.summary !== old.summary || event.description !== old.description)
+    .map(({ id, event }) => ({ id, event }));
+  const remove = existing.filter((e) => !wantedKeys.has(e.key)).map((e) => e.id);
+  return { add, change, remove };
+}
+
+async function call(token: string, url: string, init?: RequestInit): Promise<Response> {
+  const res = await fetch(url, {
+    ...init,
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', ...(init?.headers ?? {}) },
+  });
+  if (res.status === 401) {
+    sessionStorage.removeItem(TOKEN_KEY);
+    throw new Error('expired');
+  }
+  if (!res.ok && res.status !== 404 && res.status !== 410) throw new Error(`Google Calendar: ${res.status}`);
+  return res;
+}
+
+const body = (e: ShiftEvent) =>
+  JSON.stringify({
+    summary: e.summary,
+    description: e.description,
+    start: { dateTime: e.start, timeZone: 'Asia/Jerusalem' },
+    end: { dateTime: e.end, timeZone: 'Asia/Jerusalem' },
+    extendedProperties: { private: { app: APP_TAG, shift: e.key } },
+    reminders: { useDefault: true },
+  });
+
+/**
+ * Makes the calendar hold exactly my upcoming shifts (from `from` on): adds new ones, updates changed ones
+ * (e.g. a swap request opened or closed) and removes ones that are no longer mine. Past events stay.
+ */
+export async function syncShifts(token: string, mine: ShiftEvent[], from: string): Promise<{ added: number; changed: number; removed: number }> {
+  const params = new URLSearchParams({
+    privateExtendedProperty: `app=${APP_TAG}`,
+    timeMin: `${from}T00:00:00+03:00`,
+    singleEvents: 'true',
+    maxResults: '2500',
+    showDeleted: 'false',
+  });
+  const list = (await (await call(token, `${API}?${params}`)).json()) as { items?: GEvent[] };
+  const existing = (list.items ?? [])
+    .filter((e) => e.extendedProperties?.private?.shift)
+    .map((e) => ({
+      id: e.id,
+      key: e.extendedProperties!.private!.shift,
+      summary: e.summary ?? '',
+      description: e.description ?? '',
+      start: (e.start?.dateTime ?? '').slice(0, 19),
+      end: (e.end?.dateTime ?? '').slice(0, 19),
+    }));
+  const { add, change, remove } = planSync(existing, mine);
+  for (const e of add) await call(token, API, { method: 'POST', body: body(e) });
+  for (const { id, event } of change) await call(token, `${API}/${encodeURIComponent(id)}`, { method: 'PUT', body: body(event) });
+  for (const id of remove) await call(token, `${API}/${encodeURIComponent(id)}`, { method: 'DELETE' });
+  return { added: add.length, changed: change.length, removed: remove.length };
+}
+
+/** Removes every event the app put in the calendar from `from` on (when turning the sync off). */
+export async function removeAll(token: string, from: string): Promise<number> {
+  const { removed } = await syncShifts(token, [], from);
+  return removed;
+}

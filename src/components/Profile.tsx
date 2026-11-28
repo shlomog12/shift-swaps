@@ -7,6 +7,7 @@ import { isIos, isStandalone, useInstall } from '../lib/pwa';
 import { supabase } from '../lib/supabase';
 import { MyPhoneSection } from './MyPhone';
 import { CalendarFeedSection } from './CalendarFeed';
+import { GcalSyncSection } from './GcalSync';
 import { PushSection } from './PushSection';
 import { EyeIcon, ShareIosIcon } from './Icons';
 import { setShareOffersEnabled, shareOffersEnabled, useFeedback } from './Feedback';
@@ -133,6 +134,7 @@ export function ProfileSheet({ onClose, admin }: { onClose: () => void; admin?: 
 
         {/* While acting for someone, the calendar link would be theirs (and "new link" would break their
             subscription), and notifications belong to this device and account: both stay hidden. */}
+        {!acting && me.profile.display_name && <GcalSyncSection />}
         {!acting && me.profile.display_name && <CalendarFeedSection />}
         {!me.readOnly && !me.actingUnregistered && <MyPhoneSection />}
         {!acting && <PushSection />}

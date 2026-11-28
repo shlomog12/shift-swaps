@@ -169,6 +169,11 @@ Second review (after the paid swaps, notifications, phones and act-as work):
 93. Open shifts are for admins only: the board's "open shifts" section, the "there are X open shifts" hint and
     the list filter "פנויות" are hidden from regular users (and in user mode). The calendar still shows an empty
     shift as "פנוי", and anyone can still take it from its sheet.
+94. Instant sync to Google Calendar (the luach-il way): "חיבור ליומן גוגל" in the profile gets a short-lived
+    Calendar token in the browser (Google Identity Services; nothing stored on the server) and writes my
+    upcoming shifts into my primary calendar, marked so only the app's own events are touched. It syncs when the
+    app opens (silent sign-in) and whenever my shifts change; "stop" can also remove them. The subscription
+    (feed) stays for iPhone and other calendars, with a note that Google refreshes it only every few hours.
 68. Shift sheet, admin edit: "בלוח המקורי: X" when the current assignee differs, with "החזרה למקורי".
 69. The reminder time (20:00 in winter, 21:00 in summer, from the 18:00 UTC job) in the profile and the
     notifications offer; a toast when reminders are turned on or off.
@@ -264,6 +269,10 @@ Done in code, waiting for steps in Supabase. Order matters: database first, then
 - [x] (applied) **Simpler paid swaps (task 80)**: SQL Editor → run all of
       `supabase/migrations/20261214000000_simple_paid_swaps.sql`. Until then approving a paid swap still
       records a payment and sends "pay" / "received" notices, which the app no longer shows.
+- [ ] **Google Calendar sync (task 94)**: Google Cloud Console → the luach-il project → APIs & Services →
+      Credentials → the OAuth 2.0 Client ID → Authorized JavaScript origins → add `https://shlomog12.github.io`
+      → Save (takes a few minutes). The Calendar API and the `calendar.events` scope are already set up there for
+      luach-il. To use another client later: GitHub variable `VITE_GOOGLE_CLIENT_ID`.
 - [x] (applied) **Accepting for names without an account (task 89)**: SQL Editor → run all of
       `supabase/migrations/20261217000000_accept_for_unregistered.sql`.
 - [x] (applied) **Act for names without an account (task 86)**: SQL Editor → run all of
