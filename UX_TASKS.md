@@ -146,8 +146,11 @@ Second review (after the paid swaps, notifications, phones and act-as work):
     "back to the default" once the dates were changed.
 78. The "keep the same weekday" option is gone: the next roster carries the order straight on from where the
     previous one ends, whatever the weekday (variety is welcome).
-79. Bug reports and feature requests: two buttons in the profile open a WhatsApp chat with the app's owner
-    (the `VITE_FEEDBACK_PHONE` repository variable), with a short template, the reporter's name and the device.
+79. Bug reports and feature requests: two buttons in the profile open a WhatsApp chat with the admin marked
+    as technical support (Admin → users → an admin → "הגדרה כתומך טכני", at most one), on the phone from
+    their profile, so the number is seen only by approved members and is not built into the app. A short
+    template, the reporter's name and the device. Hidden while no contact (or no phone) is set; admins see
+    how to set it up.
 80. Paid swaps cut back to the essentials: the amount on a swap request or a direct offer stays; right after
     approving, the payer sees "agreed: ₪X to Y" with the payee's phone to paste in PayBox. No payment records,
     no paid / received tracking, payments card, admin list, badge or balance (replaces most of 53, 59, 60's
@@ -219,9 +222,9 @@ Done in code, waiting for steps in Supabase. Order matters: database first, then
 - [ ] **Simpler paid swaps (task 80)**: SQL Editor → run all of
       `supabase/migrations/20261214000000_simple_paid_swaps.sql`. Until then approving a paid swap still
       records a payment and sends "pay" / "received" notices, which the app no longer shows.
-- [ ] **Feedback phone (task 79)**: GitHub → the repository → Settings → Secrets and variables → Actions →
-      Variables → New repository variable `VITE_FEEDBACK_PHONE` = your WhatsApp number (e.g. 050-1234567),
-      then re-run the deploy (or push anything to main). Until then the buttons open WhatsApp's chat picker.
+- [ ] **Technical support (task 79)**: SQL Editor → run all of `supabase/migrations/20261215000000_tech_support.sql`.
+      Then in the app: ניהול → משתמשים → your account → "הגדרה כתומך טכני", and make sure your profile has
+      a phone ("מספר הטלפון שלי"). A `VITE_FEEDBACK_PHONE` GitHub variable is no longer used and can be deleted.
 - [x] (applied) **Inbox (task 71)**: SQL Editor → run all of `supabase/migrations/20261213000000_inbox.sql`.
       Until then the bell is hidden; nothing else changes.
 

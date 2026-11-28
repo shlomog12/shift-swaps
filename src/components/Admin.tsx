@@ -390,6 +390,7 @@ function UsersPanel() {
   const { busy, error, approve, remove } = useUserActions();
   const [filter, setFilter] = useState('');
   const [selected, setSelected] = useState<AdminUser | null>(null);
+  const support = useQuery(api.supportContact, []);
   const term = filter.trim().toLowerCase();
   const matches = (u: AdminUser) =>
     !term || [u.display_name, u.google_name, u.email].some((v) => v?.toLowerCase().includes(term));
@@ -411,6 +412,7 @@ function UsersPanel() {
               <strong>
                 {u.display_name ?? (u.is_admin ? SYSTEM_ADMIN_LABEL : <span className="muted">לא נבחר שם</span>)}
                 {u.is_admin && <span className="tag admin-tag">מנהל</span>}
+                {support.data?.user_id === u.id && <span className="tag admin-tag">תומך טכני</span>}
               </strong>
               {u.google_name && <span className="small">{u.google_name}</span>}
               <span className="small muted ltr-inline">{u.email}</span>
@@ -540,6 +542,29 @@ function UserActionsSheet({ user: u, onClose }: { user: AdminUser; onClose: () =
   }
 
   const canBlockOrDelete = !self && !u.is_admin;
+  const support = useQuery(api.supportContact, []);
+  const isSupport = support.data?.user_id === u.id;
+
+  async function toggleSupport() {
+    const next = isSupport ? null : u.id;
+    const ok = await confirm(
+      next
+        ? {
+            title: `להגדיר את ${userLabel(u)} כתומך טכני?`,
+            message: support.data
+              ? 'במקום התומך הטכני הנוכחי. הדיווחים יישלחו למספר שבפרופיל של החשבון הזה.'
+              : 'הדיווחים יישלחו למספר שבפרופיל של החשבון הזה.',
+            confirmLabel: 'הגדרה',
+          }
+        : {
+            title: 'לבטל את התומך הטכני?',
+            message: 'עד שיוגדר מישהו אחר, המשתמשים לא יראו את כפתורי הדיווח.',
+            confirmLabel: 'ביטול ההגדרה',
+            danger: true,
+          },
+    );
+    if (ok) run(() => api.adminSetSupport(next), () => toast(next ? 'הוגדר כתומך טכני' : 'ההגדרה בוטלה'));
+  }
 
   return (
     <div className="sheet-backdrop" onClick={onClose}>
@@ -572,7 +597,19 @@ function UserActionsSheet({ user: u, onClose }: { user: AdminUser; onClose: () =
           <button disabled={busy} onClick={toggleAdmin}>
             {u.is_admin ? (self ? 'הסרת עצמי מהמנהלים' : 'הסרה מהמנהלים') : 'הפיכה למנהל'}
           </button>
+          {u.is_admin && u.status === 'approved' && (
+            <button disabled={busy} onClick={toggleSupport}>
+              {isSupport ? 'ביטול ההגדרה כתומך טכני' : 'הגדרה כתומך טכני'}
+            </button>
+          )}
         </div>
+        {u.is_admin && (
+          <p className="muted small">
+            {isSupport
+              ? 'דיווחים על באגים ובקשות לפיצ\'רים מהפרופיל נשלחים בוואטסאפ לחשבון הזה, למספר שבפרופיל שלו.'
+              : 'התומך הטכני מקבל בוואטסאפ את הדיווחים על באגים והבקשות לפיצ\'רים. יכול להיות רק אחד.'}
+          </p>
+        )}
 
         <section className="danger-zone">
           <h3>פעולות שקשה לבטל</h3>

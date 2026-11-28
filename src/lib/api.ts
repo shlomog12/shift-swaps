@@ -30,6 +30,7 @@ const ERROR_MESSAGES: Record<string, string> = {
   note_too_long: 'ההערה ארוכה מדי (עד 300 תווים).',
   stale_offer: 'המשמרת השתנתה מאז ההתנדבות, ולכן אי אפשר לאשר אותה.',
   admin_only: 'הפעולה הזאת זמינה רק למנהלים.',
+  support_must_be_admin: 'רק מנהל יכול להיות התומך הטכני.',
   not_approved: 'החשבון שלך עדיין לא אושר על ידי מנהל.',
   cannot_change_self: 'אי אפשר לשנות את הסטטוס של עצמך.',
   admin_must_stay_approved: 'קודם צריך להסיר את המשתמש מהמנהלים.',
@@ -134,6 +135,13 @@ export const api = {
   // Before the inbox migration the function does not exist: null hides the bell.
   myNotifications: () => call<AppNotification[]>('my_notifications').catch(() => null),
   markNotificationsRead: () => call('mark_notifications_read'),
+  // The technical contact (one admin); null when none is set, or before the tech-support migration.
+  supportContact: () =>
+    call<{ user_id: string; name: string | null; phone: string | null }[]>('support_contact').then(
+      (rows) => rows[0] ?? null,
+      () => null,
+    ),
+  adminSetSupport: (userId: string | null) => call('admin_set_support', { p_user_id: userId }),
   memberPhones: () => call<{ name: string; phone: string }[]>('member_phones').catch(() => []),
   adminContacts: () => call<AdminContact[]>('admin_contacts'),
   myCalendarToken: () => call<string>('my_calendar_token'),

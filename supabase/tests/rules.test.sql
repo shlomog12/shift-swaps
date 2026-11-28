@@ -576,4 +576,23 @@ select test.eq((select count(*) from public.my_notifications() where read_at is 
 select test.expect_error('select * from public.notifications', 'permission denied');
 reset role;
 
+-- Technical support: one admin, set by an admin; members see the contact and the phone from the profile.
+set role authenticated;
+select test.as_user('00000000-0000-0000-0000-00000000000c');
+select test.expect_error('select public.admin_set_support(''00000000-0000-0000-0000-00000000000a'')', 'admin_only');
+select test.eq((select count(*) from public.support_contact()), 0::bigint, 'no contact yet');
+select test.as_user('00000000-0000-0000-0000-00000000000a');
+select test.expect_error('select public.admin_set_support(''00000000-0000-0000-0000-00000000000c'')', 'support_must_be_admin');
+select public.set_my_phone('050-1112233');
+select public.admin_set_support('00000000-0000-0000-0000-00000000000a');
+select public.admin_set_support('00000000-0000-0000-0000-00000000000b');
+select public.admin_set_support('00000000-0000-0000-0000-00000000000a');
+select test.as_user('00000000-0000-0000-0000-00000000000c');
+select test.eq((select count(*) from public.support_contact()), 1::bigint, 'one contact');
+select test.eq((select phone from public.support_contact()), '972501112233', 'contact phone from the profile');
+select test.as_user('00000000-0000-0000-0000-00000000000a');
+select public.admin_set_support(null);
+select test.eq((select count(*) from public.support_contact()), 0::bigint, 'cleared');
+reset role;
+
 \echo 'All rule tests passed.'

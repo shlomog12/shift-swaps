@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useFocusTrap } from '../lib/focusTrap';
 import { useHebrewDates } from '../lib/hebrewSetting';
 import { SYSTEM_ADMIN_LABEL } from '../lib/types';
-import { useMe } from '../lib/hooks';
+import { useMe, useQuery } from '../lib/hooks';
 import { isIos, isStandalone, useInstall } from '../lib/pwa';
 import { supabase } from '../lib/supabase';
 import { MyPhoneSection } from './MyPhone';
@@ -11,7 +11,8 @@ import { PushSection } from './PushSection';
 import { EyeIcon, ShareIosIcon } from './Icons';
 import { setShareOffersEnabled, shareOffersEnabled, useFeedback } from './Feedback';
 import { WhatsAppButton, inviteText } from './SwapRequests';
-import { bugReportText, deviceLine, featureRequestText, feedbackPhone } from '../lib/feedback';
+import { bugReportText, deviceLine, featureRequestText } from '../lib/feedback';
+import { api } from '../lib/api';
 
 /** Admin controls shown in the profile: the admin/user mode switch and acting as a user. */
 export interface ProfileAdmin {
@@ -161,14 +162,7 @@ export function ProfileSheet({ onClose, admin }: { onClose: () => void; admin?: 
           </label>
         </section>
 
-        <section className="profile-section">
-          <h3>משהו לא עובד? רעיון לשיפור?</h3>
-          <p className="muted small">נפתחת שיחת וואטסאפ עם מי שבונה את האפליקציה, עם תבנית קצרה למילוי.</p>
-          <div className="row wrap">
-            <WhatsAppButton text={bugReportText(reporter, deviceLine())} phone={feedbackPhone()} label="דיווח על באג" />
-            <WhatsAppButton text={featureRequestText(reporter)} phone={feedbackPhone()} label="בקשה לפיצ'ר" />
-          </div>
-        </section>
+        <SupportSection reporter={reporter} isAdmin={Boolean(admin)} />
 
         <section className="profile-section">
           <h3>הזמנה לאפליקציה</h3>
@@ -187,5 +181,42 @@ export function ProfileSheet({ onClose, admin }: { onClose: () => void; admin?: 
         </section>
       </div>
     </div>
+  );
+}
+
+/**
+ * "Report a bug" / "request a feature": a WhatsApp chat with the admin marked as technical support, on the
+ * phone from their profile. Hidden for users while nobody is set (or the contact has no phone); admins see
+ * how to set it up.
+ */
+function SupportSection({ reporter, isAdmin }: { reporter: string; isAdmin: boolean }) {
+  const contact = useQuery(api.supportContact, []);
+  if (contact.loading && contact.data === undefined) return null;
+  const phone = contact.data?.phone ?? null;
+  const name = contact.data?.name ?? SYSTEM_ADMIN_LABEL;
+
+  if (!phone) {
+    if (!isAdmin) return null;
+    return (
+      <section className="profile-section">
+        <h3>דיווח על באגים ובקשות</h3>
+        <p className="muted small">
+          {contact.data
+            ? `ל${name}, התומך הטכני, אין מספר טלפון בפרופיל, ולכן הכפתורים מוסתרים. כדי להפעיל: להוסיף מספר בפרופיל של החשבון הזה.`
+            : 'עוד לא הוגדר תומך טכני, ולכן המשתמשים לא רואים כפתורי דיווח. כדי להגדיר: ניהול ← משתמשים ← מנהל ← "הגדרה כתומך טכני".'}
+        </p>
+      </section>
+    );
+  }
+
+  return (
+    <section className="profile-section">
+      <h3>משהו לא עובד? רעיון לשיפור?</h3>
+      <p className="muted small">נפתחת שיחת וואטסאפ עם {name}, התומך הטכני, עם תבנית קצרה למילוי.</p>
+      <div className="row wrap">
+        <WhatsAppButton text={bugReportText(reporter, deviceLine())} phone={phone} label="דיווח על באג" />
+        <WhatsAppButton text={featureRequestText(reporter)} phone={phone} label="בקשה לפיצ'ר" />
+      </div>
+    </section>
   );
 }
