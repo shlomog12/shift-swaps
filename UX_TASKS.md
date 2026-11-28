@@ -182,6 +182,10 @@ Second review (after the paid swaps, notifications, phones and act-as work):
     sync per person in `gcal_outbox`, a pg_net trigger calls the function). "Sync now" and "disconnect" (revokes
     at Google, optionally removes the events). Until set up, the browser sync of task 94 is used. Shifts in
     progress stay in the calendar; only events that have not ended are touched.
+96. Google Calendar: the narrower `calendar.app.created` permission instead of `calendar.events`. Both syncs write
+    to a separate "שמירות" calendar the app creates in the user's account (made again if deleted) and can reach
+    nothing else there, so even a leak of the server's tokens and secret would expose only shift calendars.
+    "Stop / disconnect and remove" deletes that calendar.
 68. Shift sheet, admin edit: "בלוח המקורי: X" when the current assignee differs, with "החזרה למקורי".
 69. The reminder time (20:00 in winter, 21:00 in summer, from the 18:00 UTC job) in the profile and the
     notifications offer; a toast when reminders are turned on or off.
@@ -278,7 +282,9 @@ Done in code, waiting for steps in Supabase. Order matters: database first, then
       `supabase/migrations/20261214000000_simple_paid_swaps.sql`. Until then approving a paid swap still
       records a payment and sends "pay" / "received" notices, which the app no longer shows.
 - [ ] **Google Calendar sync from the server (task 95)**, after task 94's Google setup:
-      (1) SQL Editor → run all of `supabase/migrations/20261218000000_gcal_server_sync.sql`.
+      (0) Google Cloud → Data Access: tick `.../auth/calendar.app.created` and untick `.../auth/calendar.events`.
+      (1) SQL Editor → run all of `supabase/migrations/20261218000000_gcal_server_sync.sql`, then all of
+          `supabase/migrations/20261219000000_gcal_own_calendar.sql`.
       (2) Google Cloud → Credentials → "Shift Swaps" → copy the **Client secret**; Supabase → Edge Functions →
           Secrets → add `GOOGLE_CLIENT_SECRET` with it (never paste it anywhere else).
       (3) Edge Functions → Deploy a new function → Via Editor → name `gcal` → paste `supabase/dashboard/gcal.ts`

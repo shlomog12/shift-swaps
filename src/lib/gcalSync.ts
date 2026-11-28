@@ -5,7 +5,8 @@
  * changes made by others while the app was closed show the moment the app opens (the token renews silently
  * while the user is signed into Google in this browser).
  *
- * Events go to the primary calendar, marked with a private property so the app finds and updates only its own.
+ * Events go to a separate "שמירות" calendar the app creates in the user's account (the calendar.app.created
+ * permission: the app cannot see or change anything else there).
  */
 import { SLOT_HOURS, nightLabel } from './dates';
 import type { Shift, Slot } from './types';
@@ -13,13 +14,16 @@ import type { Shift, Slot } from './types';
 /**
  * The OAuth client of the app's own Google Cloud project ("Shift Swaps"). Public by design; its Authorized
  * JavaScript origins must include the app's origin, and the project needs the Calendar API and the
- * calendar.events scope on its consent screen. VITE_GOOGLE_CLIENT_ID overrides it.
+ * calendar.app.created scope on its consent screen. VITE_GOOGLE_CLIENT_ID overrides it.
  */
 export const GOOGLE_CLIENT_ID =
   (import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined) ||
   '268365983604-fp0smjppmcr4cupe8uaj6e7092k6ng20.apps.googleusercontent.com';
-const SCOPE = 'https://www.googleapis.com/auth/calendar.events';
-const API = 'https://www.googleapis.com/calendar/v3/calendars/primary/events';
+// Only calendars the app itself created: a separate "שמירות" calendar, nothing else in the user's account.
+const SCOPE = 'https://www.googleapis.com/auth/calendar.app.created';
+const CALENDARS = 'https://www.googleapis.com/calendar/v3/calendars';
+const CALENDAR_NAME = 'שמירות';
+const CALENDAR_KEY = 'gcal-sync-calendar';
 const APP_TAG = 'shift-swaps';
 
 const ON_KEY = 'gcal-sync';
@@ -103,7 +107,7 @@ export async function requestToken(interactive: boolean): Promise<string> {
           return;
         }
         if (!(resp.scope ?? '').split(' ').includes(SCOPE)) {
-          reject(new Error('צריך לאשר לאפליקציה לנהל אירועים ביומן כדי לסנכרן.'));
+          reject(new Error('צריך לאשר לאפליקציה ליצור את היומן שלה כדי לסנכרן.'));
           return;
         }
         sessionStorage.setItem(TOKEN_KEY, resp.access_token);
@@ -212,7 +216,25 @@ const body = (e: ShiftEvent) =>
  * swap request opened or closed, or an event changed by hand) and removes ones that are no longer mine.
  * Past events stay.
  */
+/** My "שמירות" calendar: the one made before (in this browser), or a new one when there is none or it was deleted. */
+async function calendarId(token: string): Promise<string> {
+  const known = localStorage.getItem(CALENDAR_KEY);
+  if (known) {
+    const res = await fetch(`${CALENDARS}/${encodeURIComponent(known)}`, { headers: { Authorization: `Bearer ${token}` } });
+    if (res.ok) return known;
+    if (res.status === 401) throw new Error('expired');
+  }
+  const res = await call(token, CALENDARS, {
+    method: 'POST',
+    body: JSON.stringify({ summary: CALENDAR_NAME, timeZone: 'Asia/Jerusalem', description: 'משמרות השמירה שלך, מתעדכן מאפליקציית המשמרות.' }),
+  });
+  const made = (await res.json()) as { id: string };
+  localStorage.setItem(CALENDAR_KEY, made.id);
+  return made.id;
+}
+
 export async function syncShifts(token: string, mine: ShiftEvent[]): Promise<{ added: number; changed: number; removed: number }> {
+  const API = `${CALENDARS}/${encodeURIComponent(await calendarId(token))}/events`;
   // Only events that have not ended: past shifts stay in the calendar as they were.
   const params = new URLSearchParams({
     privateExtendedProperty: `app=${APP_TAG}`,
@@ -239,10 +261,13 @@ export async function syncShifts(token: string, mine: ShiftEvent[]): Promise<{ a
   return { added: add.length, changed: change.length, removed: remove.length };
 }
 
-/** Removes every event the app put in the calendar that has not ended yet (when turning the sync off). */
+/** Deletes the "שמירות" calendar the app made (when turning the sync off and removing the shifts). */
 export async function removeAll(token: string): Promise<number> {
-  const { removed } = await syncShifts(token, []);
-  return removed;
+  const id = localStorage.getItem(CALENDAR_KEY);
+  if (!id) return 0;
+  await call(token, `${CALENDARS}/${encodeURIComponent(id)}`, { method: 'DELETE' });
+  localStorage.removeItem(CALENDAR_KEY);
+  return 1;
 }
 
 const ISRAEL = new Intl.DateTimeFormat('sv-SE', {
@@ -298,7 +323,7 @@ export async function connectServer(callFunction: (body: object) => Promise<{ ok
   });
   const result = await callFunction({ action: 'connect', code });
   if (result.error === 'no_refresh_token') return 'retry';
-  if (result.error === 'scope_missing') throw new Error('צריך לסמן בחלון של גוגל את ההרשאה לאירועים ביומן.');
+  if (result.error === 'scope_missing') throw new Error('צריך לאשר בחלון של גוגל את ההרשאה ליומן של האפליקציה.');
   if (result.error === 'server_not_configured') throw new Error('הסנכרון בשרת עוד לא הוגדר (חסר GOOGLE_CLIENT_SECRET).');
   if (result.error) throw new Error(result.error);
   // The server syncs from now on; the browser sync would only duplicate its work.

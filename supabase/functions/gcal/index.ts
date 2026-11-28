@@ -1,12 +1,13 @@
-// Google Calendar sync from the server: keeps each connected user's upcoming shifts in their own Google
-// Calendar, also while the app is closed. Deployed with --no-verify-jwt (the database trigger sends no login);
+// Google Calendar sync from the server: keeps each connected user's upcoming shifts in a separate "שמירות"
+// calendar the app creates in their Google account (the app can reach nothing else there), also while the app
+// is closed. Deployed with --no-verify-jwt (the database trigger sends no login);
 // the browser calls carry the user's session, which is checked here.
 //
 // - POST {action: 'connect', code}   (signed in) the one-time code from Google's popup: kept as a refresh
 //                                      token in public.gcal_links (service role only), then a first sync.
 // - POST {action: 'sync'}            (signed in) sync my calendar now.
-// - POST {action: 'disconnect', removeEvents?} (signed in) optionally remove my upcoming shift events, revoke
-//                                      the access at Google and forget the token.
+// - POST {action: 'disconnect', removeEvents?} (signed in) optionally delete my "שמירות" calendar, revoke the
+//                                      access at Google and forget the token.
 // - POST {type: 'INSERT', record: {id}} (database trigger on public.gcal_outbox) sync that row's user. The row is
 //                                      re-read and claimed, so a call from outside can only run a queued sync.
 //
@@ -19,8 +20,12 @@ const CLIENT_ID =
   Deno.env.get('GOOGLE_CLIENT_ID') ?? '268365983604-fp0smjppmcr4cupe8uaj6e7092k6ng20.apps.googleusercontent.com';
 const CLIENT_SECRET = Deno.env.get('GOOGLE_CLIENT_SECRET') ?? '';
 const APP_URL = Deno.env.get('APP_URL') ?? 'https://shlomog12.github.io/shift-swaps/';
-const SCOPE = 'https://www.googleapis.com/auth/calendar.events';
-const EVENTS = 'https://www.googleapis.com/calendar/v3/calendars/primary/events';
+// Only calendars the app itself created: the app makes a separate "שמירות" calendar for each user and cannot see
+// anything else in their Google Calendar.
+const SCOPE = 'https://www.googleapis.com/auth/calendar.app.created';
+const CALENDARS = 'https://www.googleapis.com/calendar/v3/calendars';
+const CALENDAR_NAME = 'שמירות';
+const eventsUrl = (calendarId: string) => `${CALENDARS}/${encodeURIComponent(calendarId)}/events`;
 const APP_TAG = 'shift-swaps';
 
 const CORS = {
@@ -134,8 +139,25 @@ async function google(token: string, url: string, init?: RequestInit): Promise<R
   return res;
 }
 
-/** Makes the calendar hold exactly `wanted` from today on: adds, restores edited ones, removes the rest. */
-async function applyEvents(token: string, wanted: WantedEvent[]) {
+/** The user's "שמירות" calendar: the one made before, or a new one when there is none (or it was deleted). */
+async function calendarFor(token: string, userId: string, known: string | null): Promise<string> {
+  if (known) {
+    const res = await fetch(`${CALENDARS}/${encodeURIComponent(known)}`, { headers: { Authorization: `Bearer ${token}` } });
+    if (res.ok) return known;
+  }
+  const made = (await (
+    await google(token, CALENDARS, {
+      method: 'POST',
+      body: JSON.stringify({ summary: CALENDAR_NAME, timeZone: 'Asia/Jerusalem', description: `משמרות השמירה שלך, מתעדכן מהאפליקציה: ${APP_URL}` }),
+    })
+  ).json()) as { id: string };
+  await db.from('gcal_links').update({ calendar_id: made.id }).eq('user_id', userId);
+  return made.id;
+}
+
+/** Makes the calendar hold exactly `wanted`: adds, restores edited ones, removes the rest (ended ones stay). */
+async function applyEvents(token: string, calendarId: string, wanted: WantedEvent[]) {
+  const EVENTS = eventsUrl(calendarId);
   // Only events that have not ended: past shifts stay in the calendar as they were.
   const params = new URLSearchParams({
     privateExtendedProperty: `app=${APP_TAG}`,
@@ -189,7 +211,11 @@ async function applyEvents(token: string, wanted: WantedEvent[]) {
 
 /** Syncs one user's calendar; records the time or the error on their link. */
 async function syncUser(userId: string): Promise<{ ok: boolean; changes?: number; error?: string }> {
-  const { data: link } = await db.from('gcal_links').select('refresh_token').eq('user_id', userId).maybeSingle();
+  const { data: link } = await db
+    .from('gcal_links')
+    .select('refresh_token, calendar_id')
+    .eq('user_id', userId)
+    .maybeSingle();
   if (!link) return { ok: false, error: 'not_connected' };
   try {
     const token = await accessTokenFor(link.refresh_token);
@@ -202,7 +228,8 @@ async function syncUser(userId: string): Promise<{ ok: boolean; changes?: number
     const now = israelLocal(new Date());
     // Every shift that has not ended (one in progress stays).
     const wanted = ((rows ?? []) as ShiftRow[]).map(eventFor).filter((e) => e.end > now);
-    const changes = await applyEvents(token, wanted);
+    const calendarId = await calendarFor(token, userId, link.calendar_id);
+    const changes = await applyEvents(token, calendarId, wanted);
     await db.from('gcal_links').update({ last_sync_at: new Date().toISOString(), last_error: null }).eq('user_id', userId);
     return { ok: true, changes };
   } catch (e) {
@@ -263,12 +290,9 @@ Deno.serve(async (request: Request) => {
       await revoke(t.access_token);
       return reply({ error: 'no_refresh_token' }, 409);
     }
-    const primary = (await (await google(t.access_token, 'https://www.googleapis.com/calendar/v3/calendars/primary')).json()) as {
-      id?: string;
-    };
     const { error } = await db
       .from('gcal_links')
-      .upsert({ user_id: userId, refresh_token: t.refresh_token, google_email: primary.id ?? null, last_error: null });
+      .upsert({ user_id: userId, refresh_token: t.refresh_token, last_error: null });
     if (error) return reply({ error: error.message }, 500);
     return reply(await syncUser(userId));
   }
@@ -276,12 +300,23 @@ Deno.serve(async (request: Request) => {
   if (body.action === 'sync') return reply(await syncUser(userId));
 
   if (body.action === 'disconnect') {
-    const { data: link } = await db.from('gcal_links').select('refresh_token').eq('user_id', userId).maybeSingle();
+    const { data: link } = await db
+      .from('gcal_links')
+      .select('refresh_token, calendar_id')
+      .eq('user_id', userId)
+      .maybeSingle();
     let removed = 0;
     if (link) {
-      if (body.removeEvents) {
+      // "Remove from my calendar": delete the whole "שמירות" calendar the app made.
+      if (body.removeEvents && link.calendar_id) {
         const token = await accessTokenFor(link.refresh_token).catch(() => null);
-        if (token) removed = await applyEvents(token, []).catch(() => 0);
+        if (token) {
+          const res = await fetch(`${CALENDARS}/${encodeURIComponent(link.calendar_id)}`, {
+            method: 'DELETE',
+            headers: { Authorization: `Bearer ${token}` },
+          }).catch(() => null);
+          if (res?.ok) removed = 1;
+        }
       }
       await revoke(link.refresh_token);
       await db.from('gcal_links').delete().eq('user_id', userId);
