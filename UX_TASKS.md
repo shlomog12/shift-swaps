@@ -151,6 +151,11 @@ Second review (after the paid swaps, notifications, phones and act-as work):
     their profile, so the number is seen only by approved members and is not built into the app. A short
     template, the reporter's name and the device. Hidden while no contact (or no phone) is set; admins see
     how to set it up.
+81. Date fields show the date with the month's name ("יום שני, 4 בינואר 2027"); the device's own format made
+    4 January read as 1 April. More room below them.
+82. Next roster asks only about the new roster: start date and how long (one, two or three months). The
+    source is the same number of nights right before it, said in one line; another source only under
+    "מתקדם".
 80. Paid swaps cut back to the essentials: the amount on a swap request or a direct offer stays; right after
     approving, the payer sees "agreed: ₪X to Y" with the payee's phone to paste in PayBox. No payment records,
     no paid / received tracking, payments card, admin list, badge or balance (replaces most of 53, 59, 60's

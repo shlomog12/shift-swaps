@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../lib/api';
-import { defaultContinuationRange, generateContinuation, type PeopleChange } from '../lib/continuation';
-import { SLOT_HOURS, addDays, dayName, daysBetween, formatDate, formatDateRange, israelToday, nightLabel } from '../lib/dates';
+import { DEFAULT_MONTHS, addMonths, defaultContinuationRange, generateContinuation, type PeopleChange } from '../lib/continuation';
+import { SLOT_HOURS, addDays, daysBetween, formatDate, formatDateRange, formatLongDate, israelToday, nightLabel } from '../lib/dates';
 import { useAction, useQuery } from '../lib/hooks';
 import type { ImportRow } from '../lib/importSheet';
 import { loadAllShifts, loadShifts } from '../lib/queries';
@@ -37,18 +37,21 @@ type Show = 'all' | 'attention' | 'changed';
 /** Everything the admin set up and edited, kept in this browser until the roster is created or discarded. */
 interface Saved {
   savedAt: string;
-  from: string;
-  to: string;
   start: string;
+  months: number;
+  /** First night of a source chosen by hand; empty: the nights right before the start. */
+  customFrom: string;
   swapSlots: boolean;
   changes: PeopleChange[];
   joiners: string[];
   draft: { rows: ImportRow[]; left: [string, string][] } | null;
 }
 
-const SAVED_KEY = 'continuation-draft';
+const SAVED_KEY = 'continuation-draft-v2';
+const MONTH_CHOICES = [1, 2, 3];
 
 function readSaved(): Saved | null {
+  localStorage.removeItem('continuation-draft'); // the earlier format (source dates instead of months)
   try {
     const saved = JSON.parse(localStorage.getItem(SAVED_KEY) ?? 'null') as Saved | null;
     return saved && Array.isArray(saved.changes) ? saved : null;
@@ -68,9 +71,11 @@ export function ContinuationPanel() {
 
   // Work in progress survives switching tabs, reloading and a dropped connection.
   const [restored] = useState(readSaved);
-  const [from, setFrom] = useState(restored?.from ?? '');
-  const [to, setTo] = useState(restored?.to ?? '');
+  // The admin chooses the new roster (start and months); the source is the same number of nights right before
+  // it, unless another one is chosen under "advanced".
   const [start, setStart] = useState(restored?.start ?? '');
+  const [months, setMonths] = useState(restored?.months ?? DEFAULT_MONTHS);
+  const [customFrom, setCustomFrom] = useState(restored?.customFrom ?? '');
   const [swapSlots, setSwapSlots] = useState(restored?.swapSlots ?? false);
   const [changes, setChanges] = useState<PeopleChange[]>(restored?.changes ?? []);
   const [joiners, setJoiners] = useState<string[]>(restored?.joiners ?? []);
@@ -100,23 +105,23 @@ export function ContinuationPanel() {
 
   const touched = changes.length > 0 || joiners.length > 0 || draft !== null;
   useEffect(() => {
-    if (!from || !to || restoring) return;
+    if (!start || restoring) return;
     if (!touched) {
       localStorage.removeItem(SAVED_KEY);
       return;
     }
     const saved: Saved = {
       savedAt: new Date().toISOString(),
-      from,
-      to,
       start,
+      months,
+      customFrom,
       swapSlots,
       changes,
       joiners,
       draft: draft && { rows: draft.rows, left: [...draft.left] },
     };
     localStorage.setItem(SAVED_KEY, JSON.stringify(saved));
-  }, [from, to, start, swapSlots, changes, joiners, draft, touched, restoring]);
+  }, [start, months, customFrom, swapSlots, changes, joiners, draft, touched, restoring]);
 
   function startOver() {
     localStorage.removeItem(SAVED_KEY);
@@ -127,26 +132,26 @@ export function ContinuationPanel() {
     applyDefaults();
   }
 
-  // Defaults: from the first night nobody is on yet, three months ahead, built from the same number of days
-  // right before it.
+  // Default start: the first night nobody is on yet.
   const defaults = useMemo(() => (all.data ? defaultContinuationRange(all.data, israelToday()) : null), [all.data]);
   function applyDefaults() {
-    setFrom(defaults?.from ?? '');
-    setTo(defaults?.to ?? '');
     setStart(defaults?.start ?? '');
+    setMonths(DEFAULT_MONTHS);
+    setCustomFrom('');
     setDraft(null);
   }
   useEffect(() => {
-    if (!defaults || to) return;
-    setFrom(defaults.from);
-    setTo(defaults.to);
+    if (!defaults || start) return;
     setStart(defaults.start);
-  }, [defaults, to]);
-  const isDefault = Boolean(defaults && from === defaults.from && to === defaults.to && start === defaults.start);
+  }, [defaults, start]);
+  const isDefault = Boolean(defaults && start === defaults.start && months === DEFAULT_MONTHS && !customFrom);
 
-  const effectiveStart = from && start ? start : '';
-  const length = from && to ? daysBetween(from, to) + 1 : 0;
-  const end = effectiveStart && length > 0 ? addDays(effectiveStart, length - 1) : '';
+  const effectiveStart = start;
+  const end = start ? addDays(addMonths(start, months), -1) : '';
+  const length = start && end ? daysBetween(start, end) + 1 : 0;
+  // The source: as many nights as the new roster, right before it (or from the chosen night).
+  const from = customFrom || (start ? addDays(start, -length) : '');
+  const to = from && length > 0 ? addDays(from, length - 1) : '';
   const sourceShifts = useMemo(
     () => (all.data ?? []).filter((s) => from && to && s.night >= from && s.night <= to),
     [all.data, from, to],
@@ -306,8 +311,8 @@ export function ContinuationPanel() {
     <section className="card">
       <h2>יצירת לוח המשך</h2>
       <p className="muted small">
-        בונה את התקופה הבאה מתוך <strong>הלוח המקורי</strong> של תקופה קיימת (לא מהחילופים): אותו סדר, באותם מרווחים.
-        שום שיבוץ לא נעשה אוטומטית: בתצוגה המקדימה אפשר לערוך כל משמרת לפני השמירה.
+        ממשיך את הסדר של <strong>הלוח המקורי</strong> (לפני חילופים) מהמקום שבו הוא נגמר. לפני השמירה מוצגת טבלה
+        שאפשר לערוך בה כל משמרת.
       </p>
       {showRestored && restored && (
         <p className="plan-banner small" role="status">
@@ -322,37 +327,67 @@ export function ContinuationPanel() {
 
       {all.data && (
         <>
-          <h3>מאיזו תקופה</h3>
-          <div className="row wrap">
-            <DateField label="מתאריך" value={from} onChange={changed(setFrom)} />
-            <DateField label="עד תאריך" value={to} onChange={changed(setTo)} />
-          </div>
-          <p className="small muted">
-            {length > 0 ? `${length} לילות, ${sourceNames.length} אנשים בלוח המקורי.` : 'בחירת טווח.'}
-          </p>
-
           <h3>הלוח החדש</h3>
-          <DateField label="מתחיל ב־" value={start} onChange={changed(setStart)} />
+          <div className="row wrap">
+            <DateField label="מתחיל ב־" value={start} onChange={changed(setStart)} />
+            <div className="field-group">
+              <span className="field-label">לכמה זמן</span>
+              <div className="segmented" role="group" aria-label="לכמה זמן">
+                {MONTH_CHOICES.map((m) => (
+                  <button key={m} className={months === m ? 'selected' : undefined} onClick={() => changed(setMonths)(m)}>
+                    {m === 1 ? 'חודש' : m === 2 ? 'חודשיים' : `${m} חודשים`}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+          {end && (
+            <p className="small">
+              <strong>
+                {formatLongDate(start)} עד {formatLongDate(end)}
+              </strong>{' '}
+              ({length} לילות).
+            </p>
+          )}
+          {from && to && (
+            <p className="muted small">
+              {customFrom ? 'הסדר נלקח מהלוח המקורי של ' : 'הסדר ממשיך ישר מהלוח המקורי של '}
+              {length} הלילות {customFrom ? 'שבין' : 'שלפני כן'}, {formatDateRange(from, to, true)}
+              {sourceNames.length > 0 ? ` (${sourceNames.length} אנשים)` : ''}, בלי קשר ליום בשבוע.
+            </p>
+          )}
+          {from && to && sourceShifts.length === 0 && (
+            <p className="warning-note small">אין משמרות בתקופה הזאת, אז אין סדר להמשיך. כדאי לבחור תאריך התחלה אחר.</p>
+          )}
+          {defaults && !isDefault && (
+            <p className="small">
+              <button className="link small" onClick={applyDefaults}>
+                חזרה לברירת המחדל: מ־{formatLongDate(defaults.start)}, לשלושה חודשים
+              </button>
+            </p>
+          )}
           <label className="toggle-row">
             <input type="checkbox" checked={swapSlots} onChange={(e) => changed(setSwapSlots)(e.target.checked)} />
             <span>החלפת משמרת ראשונה ושנייה (מי שהיה ב־00:00 יעבור ל־03:00, ולהפך)</span>
           </label>
-          {end && (
-            <p className="small">
-              הלוח החדש: <strong>{formatDateRange(effectiveStart, end, true)}</strong> (מיום {dayName(effectiveStart)}).
-            </p>
-          )}
-          {defaults && (
+
+          <details className="advanced" open={Boolean(customFrom)}>
+            <summary>
+              <strong>מתקדם:</strong> להעתיק את הסדר מתקופה אחרת
+            </summary>
             <p className="muted small">
-              {isDefault ? (
-                'ברירת המחדל: מהלילה הראשון שעוד אין בו שיבוץ, לשלושה חודשים. הסדר ממשיך ישר מהימים שלפניו, בלי קשר ליום בשבוע.'
-              ) : (
-                <button className="link small" onClick={applyDefaults}>
-                  חזרה לברירת המחדל: מ־{formatDate(defaults.start)}, לשלושה חודשים
+              במקום הלילות שממש לפני הלוח החדש: בוחרים מאיזה לילה להתחיל להעתיק, והסדר יילקח מ־{length || 'אותו מספר'}{' '}
+              לילות מאותו לילה והלאה.
+            </p>
+            <div className="row wrap">
+              <DateField label="להעתיק החל מ־" value={customFrom} onChange={changed(setCustomFrom)} />
+              {customFrom && (
+                <button className="link small" onClick={() => changed(setCustomFrom)('')}>
+                  חזרה ללילות שלפני הלוח החדש
                 </button>
               )}
-            </p>
-          )}
+            </div>
+          </details>
 
           <h3>שינויים באנשים</h3>
           {changes.length === 0 && joiners.length === 0 && (
