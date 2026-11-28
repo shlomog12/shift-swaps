@@ -190,7 +190,7 @@ export function History() {
             {rows.map(({ entry, description, shift }) => (
               <li key={entry.id}>
                 <div className="history-top">
-                  <strong>
+                  <strong title={(entry.actor_id && emails.get(entry.actor_id)) || undefined}>
                     {entry.by_id && (
                       <>
                         {entry.by_name ?? SYSTEM_ADMIN_LABEL} <span className="by-label">בשם</span>{' '}
@@ -198,9 +198,6 @@ export function History() {
                     )}
                     {entry.actor_name ?? (entry.action === 'claim_name' ? 'משתמש חדש' : SYSTEM_ADMIN_LABEL)}
                   </strong>
-                  {entry.actor_id && emails.get(entry.actor_id) && (
-                    <span className="muted small ltr-inline"> ({emails.get(entry.actor_id)})</span>
-                  )}
                   <span className="muted small history-time">{timeOf(entry.at)}</span>
                 </div>
                 <div>

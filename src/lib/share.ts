@@ -50,10 +50,20 @@ export function clearSharedShift(): void {
 
 /** The shift a notification's link points to ("./?shift=2026-12-03_1"), if any. */
 export function shiftFromUrl(url: string | null): ShiftKey | null {
-  if (!url) return null;
-  try {
-    return parse(new URL(url, window.location.href).searchParams.get(PARAM));
-  } catch {
-    return null;
-  }
+  const value = url?.match(new RegExp(`[?&]${PARAM}=([^&#]+)`))?.[1];
+  return value ? parse(decodeURIComponent(value)) : null;
+}
+
+/**
+ * The shift a notification is about. Its link when it has one; otherwise the first shift its title or text
+ * names, in the server's fixed form "2.12.2026 00:00-03:00" (every notice about a shift has it).
+ */
+export function shiftOfNotice(notice: { url: string | null; title: string; body: string }): ShiftKey | null {
+  const linked = shiftFromUrl(notice.url);
+  if (linked) return linked;
+  const match = `${notice.title} ${notice.body}`.match(/(\d{1,2})\.(\d{1,2})\.(\d{4}) (00:00-03:00|03:00-06:00)/);
+  if (!match) return null;
+  const [, d, m, y, hours] = match;
+  const night = `${y}-${m.padStart(2, '0')}-${d.padStart(2, '0')}`;
+  return { night, slot: (hours === '00:00-03:00' ? 1 : 2) as Slot };
 }

@@ -24,7 +24,8 @@ import { swipeMonthStep } from '../lib/swipe';
 import { ShiftCell, shiftClasses } from './ShiftCell';
 import { DecisionsCard, NextShiftCard } from './Summary';
 import { SkeletonGrid, SkeletonList } from './Skeleton';
-import { ChevronLeftIcon, ChevronRightIcon, MoreIcon, SearchIcon } from './Icons';
+import { ChevronLeftIcon, ChevronRightIcon, SearchIcon } from './Icons';
+import { MoreMenu } from './MoreMenu';
 import { dayMarks, hebrewDate, hebrewDay, hebrewMonthsBetween } from '../lib/hebrewDate';
 import { useHebrewDates } from '../lib/hebrewSetting';
 import { HebrewLine, HolidayTag } from './HolidayTag';
@@ -95,6 +96,9 @@ export function Calendar() {
     () => (showPlan ? shown.filter((s) => monthKey(s.night) === month && differsFromPlan(s)).length : 0),
     [shown, showPlan, month],
   );
+  // The midnight rule: shown until "got it", then from the "⋯" menu.
+  const [showNote, setShowNote] = useState(() => localStorage.getItem(NOTE_KEY) !== 'yes');
+
   function choosePlanView(on: boolean) {
     setPlanView(on);
     sessionStorage.setItem(PLAN_VIEW_KEY, on ? 'on' : 'off');
@@ -152,7 +156,25 @@ export function Calendar() {
             רשימה
           </button>
         </div>
-        {canPlan && <PlanMenu showPlan={showPlan} onChoose={choosePlanView} />}
+        <MoreMenu
+          label="אפשרויות תצוגה"
+          highlighted={showPlan}
+          items={[
+            {
+              label: 'איך לקרוא את היומן?',
+              onClick: () => {
+                setShowNote(true);
+                changeView('month');
+              },
+            },
+            ...(canPlan
+              ? [
+                  { label: 'השיבוץ בפועל', checked: !showPlan, onClick: () => choosePlanView(false) },
+                  { label: 'הלוח המקורי (לפני חילופים)', checked: showPlan, onClick: () => choosePlanView(true) },
+                ]
+              : []),
+          ]}
+        />
         <button className="chip person-search" onClick={() => me.openPerson()}>
           <SearchIcon size={16} /> המשמרות של…
         </button>
@@ -208,7 +230,7 @@ export function Calendar() {
 
       {shifts.data && view === 'month' && (
         <>
-          <Legend month={month} />
+          <Legend month={month} showNote={showNote} setShowNote={setShowNote} />
           <MonthGrid
             month={month}
             from={from}
@@ -319,9 +341,8 @@ function MonthGrid({ month, from, to, today, selected, byNight, onSelect }: Grid
 const NOTE_KEY = 'midnight-note-seen';
 
 /** Colour legend, and the midnight rule: explained once, then one tap away. */
-function Legend({ month }: { month: string }) {
+function Legend({ month, showNote, setShowNote }: { month: string; showNote: boolean; setShowNote: (on: boolean) => void }) {
   const named = Boolean(useMe().profile.display_name);
-  const [showNote, setShowNote] = useState(() => localStorage.getItem(NOTE_KEY) !== 'yes');
   const example = `${month}-05`;
 
   function dismiss() {
@@ -355,11 +376,6 @@ function Legend({ month }: { month: string }) {
         <span className="legend-item">
           <span className="legend-shabbat" aria-hidden="true" /> שבת
         </span>
-        {!showNote && (
-          <button className="link small" onClick={() => setShowNote(true)}>
-            איך לקרוא את היומן?
-          </button>
-        )}
       </div>
       {showNote && (
         <div className="midnight-note small">
@@ -477,56 +493,6 @@ function RosterList({ month, today, byNight, filter, counts }: ListProps) {
           })}
         </div>
       ))}
-    </div>
-  );
-}
-
-/**
- * Admins: which roster the calendar shows, behind a small "⋯" menu (rarely changed, so it does not take a
- * place in the toolbar). The banner under the toolbar says when the original is shown.
- */
-function PlanMenu({ showPlan, onChoose }: { showPlan: boolean; onChoose: (plan: boolean) => void }) {
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    const onDown = (e: PointerEvent) => !ref.current?.contains(e.target as Node) && setOpen(false);
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
-    document.addEventListener('pointerdown', onDown);
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('pointerdown', onDown);
-      document.removeEventListener('keydown', onKey);
-    };
-  }, [open]);
-
-  function choose(plan: boolean) {
-    onChoose(plan);
-    setOpen(false);
-  }
-
-  return (
-    <div className="toolbar-menu" ref={ref}>
-      <button
-        className={showPlan ? 'icon selected' : 'icon'}
-        aria-label="אפשרויות תצוגה"
-        aria-haspopup="menu"
-        aria-expanded={open}
-        onClick={() => setOpen(!open)}
-      >
-        <MoreIcon />
-      </button>
-      {open && (
-        <div className="menu-popover" role="menu">
-          <button role="menuitemradio" aria-checked={!showPlan} onClick={() => choose(false)}>
-            {!showPlan ? '✓ ' : ''}השיבוץ בפועל
-          </button>
-          <button role="menuitemradio" aria-checked={showPlan} onClick={() => choose(true)}>
-            {showPlan ? '✓ ' : ''}הלוח המקורי (לפני חילופים)
-          </button>
-        </div>
-      )}
     </div>
   );
 }

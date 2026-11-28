@@ -1,8 +1,12 @@
 import { useMemo } from 'react';
 import { awaitingMyDecision, incomingForMe, nextShift } from '../lib/attention';
 import { SLOT_HOURS, formatDate, hasStarted, nightLabel, nightShortLabel, startsInLabel } from '../lib/dates';
-import { useMe, useRoster } from '../lib/hooks';
-import { IncomingRequest } from './SwapRequests';
+import { api } from '../lib/api';
+import { useAction, useMe, usePhoneOf, useRoster } from '../lib/hooks';
+import type { Shift, SwapOffer } from '../lib/types';
+import { useFeedback } from './Feedback';
+import { usePayPrompt } from './PaidSwap';
+import { IncomingRequest, offerDecisionText } from './SwapRequests';
 
 /** Swap requests on my shifts that have volunteers waiting for my answer. */
 export function DecisionsCard() {
@@ -36,7 +40,7 @@ export function DecisionsCard() {
       {decisions.length > 0 && requests.length > 0 && <h3>מתנדבים לבקשות שלך</h3>}
       <ul className="list">
         {decisions.map(({ shift, volunteers }) => (
-          <li key={`${shift.night}/${shift.slot}`}>
+          <li key={`${shift.night}/${shift.slot}`} className="decision-row">
             <button className="list-item swap" onClick={() => me.openShift(shift.night, shift.slot)}>
               <span className="list-main">
                 <strong>
@@ -45,12 +49,72 @@ export function DecisionsCard() {
                 <span className="muted small">{nightShortLabel(shift.night)}</span>
                 <span className="small">מתנדבים: {volunteers.join(', ')}</span>
               </span>
-              <span className="list-side small nowrap">בחירה ›</span>
+              <span className="list-side small nowrap">{volunteers.length === 1 ? 'פרטים ›' : 'בחירה ›'}</span>
             </button>
+            {volunteers.length === 1 && (
+              <QuickAccept shift={shift} offer={(pendingOffers.data ?? []).find((o) => sameKey(o, shift) && o.status === 'pending')} />
+            )}
           </li>
         ))}
       </ul>
     </section>
+  );
+}
+
+const sameKey = (a: { night: string; slot: number }, b: { night: string; slot: number }) =>
+  a.night === b.night && a.slot === b.slot;
+
+/** One volunteer: approve right here, with the same confirmation and follow-ups as in the shift sheet. */
+function QuickAccept({ shift, offer }: { shift: Shift; offer: SwapOffer | undefined }) {
+  const { busy, error, run } = useAction();
+  const { confirm, toast, shareOffer } = useFeedback();
+  const phoneOf = usePhoneOf();
+  const payPrompt = usePayPrompt();
+  if (!offer) return null;
+  const o = offer;
+
+  async function accept() {
+    const ok = await confirm({
+      title: `למסור את המשמרת ל${o.volunteer}?`,
+      message: (
+        <>
+          <p>
+            {formatDate(shift.night)} · {SLOT_HOURS[shift.slot]}
+          </p>
+          {o.price ? (
+            <p>
+              <strong>
+                סוכם ₪{o.price} ל{o.volunteer}. התשלום ביניכם, למשל בפייבוקס.
+              </strong>
+            </p>
+          ) : null}
+        </>
+      ),
+      confirmLabel: 'מסירת המשמרת',
+    });
+    if (!ok) return;
+    run(
+      () => api.acceptOffer(o.id),
+      () => {
+        toast(`המשמרת נמסרה ל${o.volunteer}`);
+        shareOffer({
+          message: `אפשר לעדכן את ${o.volunteer} בוואטסאפ`,
+          text: offerDecisionText(shift, o.volunteer, true),
+          label: `עדכון ל${o.volunteer}`,
+          phone: phoneOf(o.volunteer),
+        });
+        if (o.price) payPrompt(o.volunteer, o.price);
+      },
+    );
+  }
+
+  return (
+    <div className="quick-accept">
+      <button className="primary small" disabled={busy} onClick={accept}>
+        אישור {o.volunteer}
+      </button>
+      {error && <p className="error small">{error}</p>}
+    </div>
   );
 }
 

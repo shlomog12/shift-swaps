@@ -345,7 +345,7 @@ export function ContinuationPanel() {
               <strong>
                 {formatLongDate(start)} עד {formatLongDate(end)}
               </strong>{' '}
-              ({length} לילות).
+              <span className="nowrap">({length} לילות)</span>.
             </p>
           )}
           {from && to && (

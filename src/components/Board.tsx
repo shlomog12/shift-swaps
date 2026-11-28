@@ -20,7 +20,18 @@ import { PriceTag } from './PaidSwap';
 import { WhatsAppButton, openSwapsText } from './SwapRequests';
 import { SkeletonList } from './Skeleton';
 
-export function ShiftListItem({ shift, note }: { shift: Shift; note?: string }) {
+export function ShiftListItem({
+  shift,
+  note,
+  hideName,
+  tag,
+}: {
+  shift: Shift;
+  note?: string;
+  hideName?: boolean;
+  /** A short tag under the date, e.g. "⇄ בקשה פתוחה". */
+  tag?: string;
+}) {
   const me = useMe();
   const mine = me.isMine(shift.assignee);
   const urgent = hasStarted(shift.night, shift.slot) ? null : urgencyLabel(shift.night, shift.slot);
@@ -36,6 +47,7 @@ export function ShiftListItem({ shift, note }: { shift: Shift; note?: string }) 
           </strong>
           <span className="muted small">{nightLabel(shift.night)}</span>
           <HebrewLine night={shift.night} />
+          {tag && <span className="tag swap list-tag">{tag}</span>}
           {shift.swap_requested && shift.swap_note && (
             <span className="small list-note">
               <NoteIcon size={14} /> {shift.swap_note}
@@ -45,7 +57,7 @@ export function ShiftListItem({ shift, note }: { shift: Shift; note?: string }) 
         <span className="list-side">
           {urgent && <span className="tag urgent">{urgent}</span>}
           {shift.swap_requested && <PriceTag price={shift.swap_price} />}
-          <span>{shift.assignee ?? 'פנוי'}</span>
+          {!hideName && <span>{mine ? 'שלך' : (shift.assignee ?? 'פנוי')}</span>}
           {note && <span className="small muted">{note}</span>}
         </span>
       </button>
@@ -96,9 +108,9 @@ export function Board() {
 
   function swapNote(s: Shift) {
     const key = `${s.night}/${s.slot}`;
-    if (myOfferKeys.has(key)) return 'התנדבת – ממתין לאישור';
+    if (myOfferKeys.has(key)) return 'התנדבת · ממתין';
     const count = counts.get(key) ?? 0;
-    return count === 0 ? 'אין עדיין מתנדבים' : plural(count, 'מתנדב אחד', 'מתנדבים');
+    return count === 0 ? '0 מתנדבים' : plural(count, 'מתנדב אחד', 'מתנדבים');
   }
 
   return (

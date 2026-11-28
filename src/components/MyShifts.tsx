@@ -1,3 +1,5 @@
+import { useState } from 'react';
+import { addMonths } from '../lib/continuation';
 import { addDays, formatDate, hasStarted, israelToday, nightShortLabel, slotTime } from '../lib/dates';
 import { useAction, useMe, useQuery, useRoster } from '../lib/hooks';
 import { api } from '../lib/api';
@@ -31,6 +33,11 @@ export function MyShifts() {
   const { confirm, toast } = useFeedback();
 
   const mine = (shifts.data ?? []).filter((s) => me.isMine(s.assignee) && !hasStarted(s.night, s.slot));
+  // The coming month; the rest behind "show more".
+  const [showAll, setShowAll] = useState(false);
+  const monthEnd = addMonths(israelToday(), 1);
+  const shown = showAll ? mine : mine.filter((s) => s.night <= monthEnd);
+  const hiddenCount = mine.length - shown.length;
 
   async function withdraw(requestId: number) {
     const ok = await confirm({ title: 'לבטל את ההצעה?', confirmLabel: 'ביטול ההצעה', cancelLabel: 'השארה', danger: true });
@@ -48,10 +55,15 @@ export function MyShifts() {
       {shifts.loading && !shifts.data && <SkeletonList rows={3} tall />}
       {shifts.data && mine.length === 0 && <p className="empty">אין לך משמרות קרובות.</p>}
       <ul className="list">
-        {mine.map((s) => (
-          <ShiftListItem key={`${s.night}/${s.slot}`} shift={s} note={s.swap_requested ? 'בקשת חילוף פתוחה' : undefined} />
+        {shown.map((s) => (
+          <ShiftListItem key={`${s.night}/${s.slot}`} shift={s} hideName tag={s.swap_requested ? '⇄ בקשת חילוף פתוחה' : undefined} />
         ))}
       </ul>
+      {hiddenCount > 0 && (
+        <button className="link center" onClick={() => setShowAll(true)}>
+          {hiddenCount === 1 ? 'הצגת עוד משמרת אחת' : `הצגת עוד ${hiddenCount} משמרות`}
+        </button>
+      )}
 
       <h2>ההתנדבויות שלי</h2>
       {offers.data && offers.data.length === 0 && <p className="empty">עוד לא התנדבת לחילוף.</p>}

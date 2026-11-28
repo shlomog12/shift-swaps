@@ -152,6 +152,17 @@ Second review (after the paid swaps, notifications, phones and act-as work):
     now comes from the offer itself.
 90. Shift sheet: volunteers and offers waiting for the owner (or an admin) come first, in a highlighted box,
     right under the name; "cancel the swap request" moved to the end as a red link.
+91. Third review, by screen:
+    - Notifications open the shift they are about (read from their text, so older ones too); the inbox
+      no longer mentions payments.
+    - "My shifts": the coming month, then "show more"; no name on each row; "⇄ open swap request" as a tag.
+    - Swaps board: "yours" instead of your own name; "0 volunteers" / "volunteered · waiting" in short.
+    - History: filters on one sideways-scrolling row; no e-mail on each entry (on hover for admins).
+    - Pending users: approve and system admin stay; block and delete moved into a "⋯" menu.
+    - Reports: the title above, the month alone between the arrows.
+    - Next roster: "(92 nights)" no longer breaks across lines.
+    - Calendar: "how to read the calendar?" and the actual/original choice in one "⋯" menu for everyone.
+    - "Waiting for your decision": with one volunteer, "approve <name>" right in the card.
 68. Shift sheet, admin edit: "בלוח המקורי: X" when the current assignee differs, with "החזרה למקורי".
 69. The reminder time (20:00 in winter, 21:00 in summer, from the 18:00 UTC job) in the profile and the
     notifications offer; a toast when reminders are turned on or off.

@@ -3,7 +3,7 @@ import { api } from '../lib/api';
 import { formatDateTime } from '../lib/dates';
 import { useFocusTrap } from '../lib/focusTrap';
 import { useMe, useQuery, useRefresh } from '../lib/hooks';
-import { shiftFromUrl } from '../lib/share';
+import { shiftOfNotice } from '../lib/share';
 import type { AppNotification } from '../lib/types';
 import { BellIcon } from './Icons';
 import { SkeletonList } from './Skeleton';
@@ -68,8 +68,8 @@ export function InboxSheet({ items, onClose }: { items: AppNotification[] | unde
           <div>
             <h2 id="inbox-title">הודעות</h2>
             <p className="muted small">
-              כל מה שנשלח {me.actingFor ? `ל${me.actingFor}` : 'אליך'}: התנדבויות, הצעות, אישורים, תשלומים
-              ותזכורות. נשמר 60 יום.
+              כל מה שנשלח {me.actingFor ? `ל${me.actingFor}` : 'אליך'}: התנדבויות, הצעות, אישורים ותזכורות.
+              לחיצה על הודעה פותחת את המשמרת. נשמר 60 יום.
             </p>
           </div>
           <button className="icon" aria-label="סגירה" onClick={onClose}>
@@ -80,7 +80,7 @@ export function InboxSheet({ items, onClose }: { items: AppNotification[] | unde
         {items && items.length === 0 && <p className="empty">אין הודעות עדיין.</p>}
         <ul className="inbox-list">
           {(items ?? []).map((n) => {
-            const shift = shiftFromUrl(n.url);
+            const shift = shiftOfNotice(n);
             const content = (
               <>
                 <span className="inbox-title">

@@ -12,6 +12,7 @@ import { PreviewTable, rowState, type RowState } from './ImportPreview';
 import { AdminNamePicker } from './AdminNamePicker';
 import { DateField } from './DateField';
 import { MoreIcon } from './Icons';
+import { MoreMenu } from './MoreMenu';
 import { ContinuationPanel } from './ContinuationPanel';
 import { ExportPanel } from './ExportPanel';
 import { PlanPanel } from './PlanPanel';
@@ -369,12 +370,13 @@ function PendingPanel() {
               <button className="small" disabled={busy} onClick={() => approveAsSystem(u)}>
                 כאחראי מערכת
               </button>
-              <button className="small danger" disabled={busy} onClick={() => block(u)}>
-                חסימה
-              </button>
-              <button className="small danger" disabled={busy} onClick={() => remove(u)}>
-                מחיקה
-              </button>
+              <MoreMenu
+                label={`פעולות נוספות על ${u.google_name ?? u.email}`}
+                items={[
+                  { label: 'חסימה', danger: true, onClick: () => block(u) },
+                  { label: 'מחיקה', danger: true, onClick: () => remove(u) },
+                ]}
+              />
             </span>
           </li>
         ))}

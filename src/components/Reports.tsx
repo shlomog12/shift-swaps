@@ -74,11 +74,12 @@ export function ReportsPanel() {
 
   return (
     <section className="card">
+      <h2>משמרות לכל אחד</h2>
       <div className="month-nav">
         <button className="icon" aria-label="החודש הקודם" onClick={() => setMonth(shiftMonth(month, -1))}>
           <ChevronRightIcon />
         </button>
-        <h2>משמרות לכל אחד · {monthTitle(month)}</h2>
+        <h3 className="month-title">{monthTitle(month)}</h3>
         <button className="icon" aria-label="החודש הבא" onClick={() => setMonth(shiftMonth(month, 1))}>
           <ChevronLeftIcon />
         </button>

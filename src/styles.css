@@ -2331,7 +2331,8 @@ details.advanced > summary {
 .menu-popover {
   position: absolute;
   top: calc(100% + 0.3rem);
-  inset-inline-end: 0;
+  left: 50%;
+  transform: translateX(-50%);
   z-index: 20;
   min-width: 14rem;
   display: flex;
@@ -2495,4 +2496,37 @@ label + .toggle-row,
 
 .decide-first .offers li:last-child {
   border-bottom: 0;
+}
+
+/* History filters: one row that scrolls sideways instead of wrapping onto a second line. */
+.filters.history-filters {
+  flex-wrap: nowrap;
+  justify-content: flex-start;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding-bottom: 0.2rem;
+}
+
+.filters.history-filters::-webkit-scrollbar {
+  display: none;
+}
+
+.filters.history-filters .chip {
+  flex: none;
+}
+
+.menu-popover button.danger-text {
+  color: var(--danger);
+}
+
+/* "Waiting for your decision": approve a single volunteer right from the card. */
+.decision-row .quick-accept {
+  display: flex;
+  justify-content: flex-start;
+  margin: 0.35rem 0 0.2rem;
+}
+
+.list-tag {
+  align-self: flex-start;
+  margin-top: 0.2rem;
 }
