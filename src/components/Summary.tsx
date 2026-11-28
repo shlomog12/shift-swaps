@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { openShifts } from '../lib/fairness';
 import { awaitingMyDecision, incomingForMe, nextShift } from '../lib/attention';
 import { SLOT_HOURS, formatDate, hasStarted, nightLabel, nightShortLabel, startsInLabel } from '../lib/dates';
 import { api } from '../lib/api';
@@ -126,7 +127,7 @@ export function NextShiftCard() {
   const next = useMemo(() => (shifts ? nextShift(shifts, me.isMine) : undefined), [shifts, me]);
   const named = Boolean(me.profile.display_name);
   const openCount = useMemo(
-    () => (shifts ?? []).filter((s) => !s.assignee && !hasStarted(s.night, s.slot)).length,
+    () => openShifts(shifts ?? []).filter((s) => !hasStarted(s.night, s.slot)).length,
     [shifts],
   );
 

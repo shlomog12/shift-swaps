@@ -163,6 +163,9 @@ Second review (after the paid swaps, notifications, phones and act-as work):
     - Next roster: "(92 nights)" no longer breaks across lines.
     - Calendar: "how to read the calendar?" and the actual/original choice in one "⋯" menu for everyone.
     - "Waiting for your decision": with one volunteer, "approve <name>" right in the card.
+92. Open shifts stop at the last night with someone on it: empty nights after it (created ahead) are not built yet
+    and no longer show as open (swaps board, next-shift card, the admin's open-this-week alert). The board says
+    "the roster is built up to <date>".
 68. Shift sheet, admin edit: "בלוח המקורי: X" when the current assignee differs, with "החזרה למקורי".
 69. The reminder time (20:00 in winter, 21:00 in summer, from the 18:00 UTC job) in the profile and the
     notifications offer; a toast when reminders are turned on or off.

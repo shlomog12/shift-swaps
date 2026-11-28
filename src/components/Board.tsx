@@ -11,6 +11,7 @@ import {
   weekLabel,
   weekStart,
 } from '../lib/dates';
+import { builtUntil, openShifts } from '../lib/fairness';
 import { useMe, useRoster } from '../lib/hooks';
 import type { Shift } from '../lib/types';
 import { offerCounts } from './Calendar';
@@ -98,7 +99,9 @@ export function Board() {
 
   const upcoming = (shifts.data ?? []).filter((s) => !hasStarted(s.night, s.slot));
   const swaps = upcoming.filter((s) => s.swap_requested);
-  const open = upcoming.filter((s) => !s.assignee);
+  // Empty nights after the last one with a name are not built yet: not shown as open.
+  const until = builtUntil(shifts.data ?? []);
+  const open = openShifts(upcoming);
   const cutoff = addDays(weekStart(israelToday()), OPEN_WEEKS * 7);
   const openVisible = showAllOpen ? open : open.filter((s) => s.night < cutoff);
   const openHidden = open.length - openVisible.length;
@@ -132,6 +135,7 @@ export function Board() {
       />
 
       <h2>משמרות פנויות</h2>
+      {until && <p className="muted small">הלוח בנוי עד {formatDate(until)} ({nightLabel(until)}).</p>}
       {shifts.data && open.length === 0 && <p className="empty">אין משמרות פנויות.</p>}
       <ByWeek shifts={openVisible} render={(s) => <ShiftListItem key={`${s.night}/${s.slot}`} shift={s} />} />
       {openHidden > 0 && (

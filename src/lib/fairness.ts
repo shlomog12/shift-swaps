@@ -46,5 +46,19 @@ export function fairnessReport(shifts: Shift[], names: string[] = []): FairnessR
 /** Open shifts that have not started and begin within `days` days of today. */
 export function openSoon(shifts: Shift[], today: string, days = 7, now: Date = new Date()): Shift[] {
   const end = addDays(today, days);
-  return shifts.filter((s) => !s.assignee && s.night <= end && !hasStarted(s.night, s.slot, now));
+  return openShifts(shifts).filter((s) => s.night <= end && !hasStarted(s.night, s.slot, now));
+}
+
+/** The last night with someone on it: the roster is built up to here. Empty when nobody is on any shift. */
+export function builtUntil(shifts: Shift[]): string {
+  return shifts.reduce((last, s) => (s.assignee && s.night > last ? s.night : last), '');
+}
+
+/**
+ * Shifts with nobody on them, up to the last night that has someone. Empty nights after it are not built yet
+ * (e.g. created ahead by "building nights"), so they are not "open" to take; an empty night inside the roster is.
+ */
+export function openShifts(shifts: Shift[]): Shift[] {
+  const until = builtUntil(shifts);
+  return shifts.filter((s) => !s.assignee && s.night <= until);
 }
