@@ -2475,3 +2475,8 @@ label + .toggle-row,
     gap: 0.35rem;
   }
 }
+
+/* Room between the calendar toolbar and what follows it (the colour legend, the list filters). */
+.toolbar {
+  margin-bottom: 0.9rem;
+}
