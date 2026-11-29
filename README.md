@@ -5,7 +5,8 @@ Mobile-first web app (Hebrew, RTL) for the night-guard roster: a calendar of all
 a full history of who did what, and admin tools for building the roster. See [PLAN.md](PLAN.md).
 
 - **Frontend:** React + TypeScript (Vite), static site on GitHub Pages.
-- **Backend:** Supabase – Postgres, Google sign-in, Realtime, an edge function for e-mails.
+- **Backend:** Supabase – Postgres, Google sign-in, Realtime, edge functions for phone notifications
+  (`push-send`), Google Calendar sync (`gcal`) and the calendar feed (`calendar-feed`).
 - All rules live in the database (`supabase/migrations`): the browser can only read tables, every change
   goes through a Postgres function that checks permissions and writes the audit log.
 
@@ -17,7 +18,7 @@ a full history of who did what, and admin tools for building the roster. See [PL
 | `src/lib` | Supabase client, RPC wrappers, data loading, dates, Google Sheets import parser |
 | `supabase/migrations` | Database schema, permissions and business rules |
 | `supabase/tests` | Rule tests that run the schema on a plain Postgres |
-| `supabase/functions/send-emails` | Edge function that sends queued e-mails through Brevo |
+| `supabase/functions/send-emails` | Optional, not set up in production: sends queued e-mails through Brevo |
 | `supabase/functions/calendar-feed` | Edge function that serves a user's shifts as an iCalendar feed |
 | `.github/workflows/ci.yml` | Tests on every push; deploys `main` to GitHub Pages |
 
@@ -33,8 +34,10 @@ a full history of who did what, and admin tools for building the roster. See [PL
 
 1. In [Google Cloud Console](https://console.cloud.google.com) create a project.
 2. **APIs & Services → OAuth consent screen**: user type *External*, fill in the app name and your e-mail,
-   keep the default scopes (email, profile). Then **Publish app** – with only these scopes Google does not
-   require a review, and while the app is in *Testing* only listed test users can sign in.
+   keep the default scopes (email, profile). Then **Publish app** (while the app is in *Testing* only listed
+   test users can sign in). Sign-in alone needs no review; the Google Calendar sync (step 6) adds the
+   sensitive `calendar.app.created` scope, which Google verifies (until then users see an "unverified app"
+   warning). Verification needs the privacy policy link (`/privacy.html`) on the consent screen's Branding page.
 3. **Credentials → Create credentials → OAuth client ID** → *Web application*.
    Authorized redirect URI: `https://<project-ref>.supabase.co/auth/v1/callback`.
 4. In Supabase: **Authentication → Sign In / Providers → Google** → enable, paste the client ID and secret.
@@ -77,23 +80,32 @@ claimed yet can only be viewed.
 The history is private: a user sees only the entries about them (they did it, an admin did it for them, or
 their roster name is in it). Only admins see all of it. The database enforces this.
 
-### 5. E-mail notifications
+### 5. Phone notifications
 
-1. Create a free [Brevo](https://www.brevo.com) account, verify a sender address
-   (**Senders, Domains & Dedicated IPs → Senders**) and create an API key (**SMTP & API → API Keys**).
-2. Deploy the function (needs the [Supabase CLI](https://supabase.com/docs/guides/cli)):
-   ```sh
-   supabase login
-   supabase link --project-ref <project-ref>
-   supabase functions deploy send-emails --no-verify-jwt
-   supabase secrets set BREVO_API_KEY=... SENDER_EMAIL=... WEBHOOK_SECRET=<random string> \
-     APP_URL=https://<github-user>.github.io/shift-swaps/
-   ```
-3. Have new `push_outbox` rows call the function: in the SQL Editor run
-   `supabase/dashboard/push-outbox-trigger.sql` with `PROJECT_REF` replaced by the project's id (a trigger
-   with pg_net). A Database Webhook (Integrations → Database Webhooks: table `push_outbox`, *Insert*,
-   Supabase Edge Function `push-send`) does the same.
+1. SQL Editor → run `supabase/migrations/20261210000000_push_notifications.sql` (and the later migrations).
+2. Edge Functions → Deploy a new function → Via Editor → name `push-send` → paste
+   `supabase/dashboard/push-send.ts` → Deploy → turn off "Enforce JWT verification".
+3. SQL Editor → run `supabase/dashboard/push-outbox-trigger.sql` with `PROJECT_REF` replaced by the project's
+   id (a pg_net trigger that calls the function for every new `push_outbox` row).
 4. In the app: profile → "התראות לטלפון" → turn on, then "שליחת התראת בדיקה".
+
+The app sends no e-mails: every notice goes to the in-app inbox and, when turned on, to the phone.
+`email_outbox` still collects messages, but nothing delivers them. Delivering them (Brevo, `send-emails`) is
+optional and not set up in production; it would also need the privacy policy updated.
+
+### 6. Google Calendar sync
+
+Each user can connect a separate "שמירות" calendar that the server keeps up to date (`calendar.app.created`:
+the app reaches only calendars it created).
+
+1. Google Cloud: the OAuth client's Authorized JavaScript origins include the app's origin; APIs & Services →
+   Library → Google Calendar API → Enable; Data Access → add `.../auth/calendar.app.created`.
+2. SQL Editor → run `20261218000000_gcal_server_sync.sql`, `20261219000000_gcal_own_calendar.sql`,
+   `20261220000000_gcal_daily.sql` and `20261222000000_gcal_queue_fix.sql`.
+3. Edge Functions → Secrets → `GOOGLE_CLIENT_SECRET` (the OAuth client's secret).
+4. Deploy `gcal` from `supabase/dashboard/gcal.ts` (turn off "Enforce JWT verification").
+5. SQL Editor → run `supabase/dashboard/gcal-outbox-trigger.sql` (after the push trigger; it reuses its address).
+6. In the app: profile → "יומן גוגל" → "חיבור ליומן גוגל".
 
 ### Exporting the roster
 
@@ -101,7 +113,7 @@ their roster name is in it). Only admins see all of it. The database enforces th
 second shift), current or original. It opens in Excel and Google Sheets with Hebrew intact, and the import
 accepts the same file back.
 
-### 8. Moving the roster over
+### 7. Moving the roster over
 
 In the **ניהול** tab, copy the table from Google Sheets (date, day, first shift, second shift), paste it,
 check the preview and import. Each person then signs in and picks their name from the roster names.
