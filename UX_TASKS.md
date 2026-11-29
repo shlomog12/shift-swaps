@@ -290,9 +290,9 @@ Done in code, waiting for steps in Supabase. Order matters: database first, then
 - [x] (applied) **Simpler paid swaps (task 80)**: SQL Editor → run all of
       `supabase/migrations/20261214000000_simple_paid_swaps.sql`. Until then approving a paid swap still
       records a payment and sends "pay" / "received" notices, which the app no longer shows.
-- [ ] **Admin notices (task 99)**: SQL Editor → run all of `supabase/migrations/20261221000000_admin_notify.sql`.
+- [x] (applied) **Admin notices (task 99)**: SQL Editor → run all of `supabase/migrations/20261221000000_admin_notify.sql`.
       Then profile → ניהול → tick "התראה כשמשתמש חדש מחכה לאישור".
-- [ ] **Daily calendar sync (task 97)**: SQL Editor → run all of `supabase/migrations/20261220000000_gcal_daily.sql`.
+- [x] (applied) **Daily calendar sync (task 97)**: SQL Editor → run all of `supabase/migrations/20261220000000_gcal_daily.sql`.
       The sync on opening the app needs nothing.
 - [x] (done, works: the "שמירות" calendar shows the shifts) **Google Calendar sync from the server (task 95)**, after task 94's Google setup:
       (0) Google Cloud → Data Access: tick `.../auth/calendar.app.created` and untick `.../auth/calendar.events`.
