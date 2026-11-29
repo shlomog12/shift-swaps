@@ -2670,3 +2670,12 @@ label + .toggle-row,
   gap: 0.6rem;
   margin-top: 1rem;
 }
+
+/* A heading with a button beside it (e.g. "share my shifts"): room before the list that follows. */
+.section-head {
+  margin-bottom: 0.75rem;
+}
+
+.section-head h2 {
+  margin-bottom: 0.4rem;
+}
