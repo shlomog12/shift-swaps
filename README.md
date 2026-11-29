@@ -35,9 +35,10 @@ a full history of who did what, and admin tools for building the roster. See [PL
 1. In [Google Cloud Console](https://console.cloud.google.com) create a project.
 2. **APIs & Services → OAuth consent screen**: user type *External*, fill in the app name and your e-mail,
    keep the default scopes (email, profile). Then **Publish app** (while the app is in *Testing* only listed
-   test users can sign in). Sign-in alone needs no review; the Google Calendar sync (step 6) adds the
-   sensitive `calendar.app.created` scope, which Google verifies (until then users see an "unverified app"
-   warning). Verification needs the privacy policy link (`/privacy.html`) on the consent screen's Branding page.
+   test users can sign in). No review is needed: the Google Calendar sync (step 6) adds only the
+   `calendar.app.created` scope, which Google lists as non-sensitive. To show the app's name on the consent
+   screen, verify the branding (Branding page: home page, `/privacy.html` as the privacy policy, the domain
+   verified in Search Console; the verification file is `public/google528c1a9b7a81dd06.html`, keep it).
 3. **Credentials → Create credentials → OAuth client ID** → *Web application*.
    Authorized redirect URI: `https://<project-ref>.supabase.co/auth/v1/callback`.
 4. In Supabase: **Authentication → Sign In / Providers → Google** → enable, paste the client ID and secret.
