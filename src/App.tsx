@@ -92,10 +92,21 @@ function ProfileGate({ userId, email }: { userId: string; email: string }) {
 
 const ADMIN_MODE_KEY = 'admin-mode';
 
+/** The tab a link asked for (?tab=admin), taken off the address so a reload starts normally. */
+function tabFromUrl(): Tab {
+  const url = new URL(window.location.href);
+  const asked = url.searchParams.get('tab');
+  if (asked === null) return 'calendar';
+  url.searchParams.delete('tab');
+  window.history.replaceState(null, '', url.toString());
+  return TABS.some((t) => t.id === asked) ? (asked as Tab) : 'calendar';
+}
+
 function Shell({ profile, email }: { profile: Profile; email: string }) {
   const { refresh } = useRefresh();
   const { confirm, toast, toastUndo } = useFeedback();
-  const [tab, setTab] = useState<Tab>('calendar');
+  // A notification can open a tab (e.g. ?tab=admin for a new user waiting for approval).
+  const [tab, setTab] = useState<Tab>(tabFromUrl);
   // A shift shared by link (e.g. on WhatsApp) opens right away.
   const [open, setOpen] = useState<ShiftKey | null>(readSharedShift);
   const [profileOpen, setProfileOpen] = useState(false);
@@ -367,7 +378,16 @@ function Shell({ profile, email }: { profile: Profile; email: string }) {
         />
       )}
       {welcome && !viewing && <WelcomeSheet onClose={() => setWelcome(false)} />}
-      {inboxOpen && <InboxSheet items={inbox.data ?? undefined} onClose={() => setInboxOpen(false)} />}
+      {inboxOpen && (
+        <InboxSheet
+          items={inbox.data ?? undefined}
+          onClose={() => setInboxOpen(false)}
+          onOpenAdmin={() => {
+            setInboxOpen(false);
+            setTab('admin');
+          }}
+        />
+      )}
       {open && <ShiftSheet key={`${open.night}/${open.slot}`} target={open} onClose={() => setOpen(null)} />}
     </RosterContext.Provider>
     </MeContext.Provider>

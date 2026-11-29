@@ -192,6 +192,9 @@ Second review (after the paid swaps, notifications, phones and act-as work):
 98. Welcome checklist, once per user (also existing ones, once): right after choosing a name, "what to set up"
     with a button and a ✓ for each: phone, phone notifications, Google Calendar ("שמירות"), install on the home
     screen (with the iPhone steps). Skippable, reopened from the profile; it replaces the phone suggestion card.
+99. Admin notice choices (profile → ניהול): "a new user is waiting for approval", off by default. When on, every
+    sign-up sends that admin a phone notification and a bell entry; tapping it opens the admin tab (?tab=admin).
+    The sign-up e-mail to admins is unchanged. More admin notice types can be added to the same section.
 68. Shift sheet, admin edit: "בלוח המקורי: X" when the current assignee differs, with "החזרה למקורי".
 69. The reminder time (20:00 in winter, 21:00 in summer, from the 18:00 UTC job) in the profile and the
     notifications offer; a toast when reminders are turned on or off.
@@ -287,6 +290,8 @@ Done in code, waiting for steps in Supabase. Order matters: database first, then
 - [x] (applied) **Simpler paid swaps (task 80)**: SQL Editor → run all of
       `supabase/migrations/20261214000000_simple_paid_swaps.sql`. Until then approving a paid swap still
       records a payment and sends "pay" / "received" notices, which the app no longer shows.
+- [ ] **Admin notices (task 99)**: SQL Editor → run all of `supabase/migrations/20261221000000_admin_notify.sql`.
+      Then profile → ניהול → tick "התראה כשמשתמש חדש מחכה לאישור".
 - [ ] **Daily calendar sync (task 97)**: SQL Editor → run all of `supabase/migrations/20261220000000_gcal_daily.sql`.
       The sync on opening the app needs nothing.
 - [x] (done, works: the "שמירות" calendar shows the shifts) **Google Calendar sync from the server (task 95)**, after task 94's Google setup:

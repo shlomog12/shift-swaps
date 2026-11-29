@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useFocusTrap } from '../lib/focusTrap';
 import { useHebrewDates } from '../lib/hebrewSetting';
 import { SYSTEM_ADMIN_LABEL } from '../lib/types';
-import { useMe, useQuery } from '../lib/hooks';
+import { useAction, useMe, useQuery } from '../lib/hooks';
 import { isIos, isStandalone, useInstall } from '../lib/pwa';
 import { supabase } from '../lib/supabase';
 import { MyPhoneSection } from './MyPhone';
@@ -112,6 +112,7 @@ export function ProfileSheet({
                 </button>
               </>
             )}
+            <AdminNotify />
             {admin.onActAs && (
               <>
                 <p className="muted small">
@@ -235,5 +236,36 @@ function SupportSection({ reporter, isAdmin }: { reporter: string; isAdmin: bool
         <WhatsAppButton text={featureRequestText(reporter)} phone={phone} label="בקשה לפיצ'ר" />
       </div>
     </section>
+  );
+}
+
+/** Admins: which admin notices to get on the phone and in the bell. */
+function AdminNotify() {
+  const prefs = useQuery(api.myAdminNotify, []);
+  const { busy, error, run } = useAction();
+  const { toast } = useFeedback();
+  if (!prefs.data) return null;
+  return (
+    <>
+      <label className="toggle-row">
+        <input
+          type="checkbox"
+          checked={prefs.data.new_users}
+          disabled={busy}
+          onChange={(e) => {
+            const on = e.target.checked;
+            run(
+              () => api.setAdminNotify(on),
+              () => toast(on ? 'מעכשיו תגיע התראה על כל משתמש חדש שמחכה לאישור' : 'ההתראה על משתמשים חדשים כובתה'),
+            );
+          }}
+        />
+        <span>
+          התראה כשמשתמש חדש מחכה לאישור
+          <span className="muted small"> (בטלפון, אם ההתראות מופעלות, ובפעמון)</span>
+        </span>
+      </label>
+      {error && <p className="error small">{error}</p>}
+    </>
   );
 }

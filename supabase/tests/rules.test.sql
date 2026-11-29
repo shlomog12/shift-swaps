@@ -676,4 +676,19 @@ select test.eq((select count(*) from public.gcal_outbox where started_at is null
 update public.gcal_outbox set started_at = now(), done_at = now();
 select test.eq(public.queue_gcal_all(), 1, 'queued again once the last one ran');
 
+-- Admin notices: a new user waiting for approval reaches only admins who turned it on, and opens the admin tab.
+set role authenticated;
+select test.as_user('00000000-0000-0000-0000-00000000000c');
+select test.expect_error('select public.set_admin_notify(true)', 'admin_only');
+select test.as_user('00000000-0000-0000-0000-00000000000a');
+select test.eq((select new_users from public.my_admin_notify()), false, 'off by default');
+select public.set_admin_notify(true);
+select test.eq((select new_users from public.my_admin_notify()), true, 'turned on');
+reset role;
+insert into auth.users (id, email) values ('00000000-0000-0000-0000-0000000000e9', 'newbie@example.com');
+select test.eq((select count(*) from public.notifications where user_id = '00000000-0000-0000-0000-00000000000a'
+                and title = 'משתמש חדש ממתין לאישור' and url = './?tab=admin'), 1::bigint, 'admin who asked is told');
+select test.eq((select count(*) from public.notifications where user_id = '00000000-0000-0000-0000-00000000000b'
+                and title = 'משתמש חדש ממתין לאישור'), 0::bigint, 'admin who did not ask is not');
+
 \echo 'All rule tests passed.'

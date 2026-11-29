@@ -163,6 +163,10 @@ export const api = {
     }
     return data;
   },
+  // Which admin notices this admin gets; null before that migration (the setting is hidden then).
+  myAdminNotify: () =>
+    call<{ new_users: boolean }[]>('my_admin_notify').then((rows) => rows[0] ?? null, () => null),
+  setAdminNotify: (newUsers: boolean) => call('set_admin_notify', { p_new_users: newUsers }),
   memberPhones: () => call<{ name: string; phone: string }[]>('member_phones').catch(() => []),
   adminContacts: () => call<AdminContact[]>('admin_contacts'),
   myCalendarToken: () => call<string>('my_calendar_token'),

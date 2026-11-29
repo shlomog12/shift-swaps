@@ -34,7 +34,16 @@ export function InboxButton({ items, onOpen }: { items: AppNotification[]; onOpe
 }
 
 /** The inbox: every notice the app sent, newest first. Opening it marks them read. */
-export function InboxSheet({ items, onClose }: { items: AppNotification[] | undefined; onClose: () => void }) {
+export function InboxSheet({
+  items,
+  onClose,
+  onOpenAdmin,
+}: {
+  items: AppNotification[] | undefined;
+  onClose: () => void;
+  /** For a notice about the admin tab (a new user waiting for approval). */
+  onOpenAdmin?: () => void;
+}) {
   const me = useMe();
   const { refresh } = useRefresh();
   const ref = useRef<HTMLDivElement>(null);
@@ -81,6 +90,7 @@ export function InboxSheet({ items, onClose }: { items: AppNotification[] | unde
         <ul className="inbox-list">
           {(items ?? []).map((n) => {
             const shift = shiftOfNotice(n);
+            const toAdmin = !shift && /[?&]tab=admin\b/.test(n.url ?? '') ? onOpenAdmin : undefined;
             const content = (
               <>
                 <span className="inbox-title">
@@ -100,6 +110,10 @@ export function InboxSheet({ items, onClose }: { items: AppNotification[] | unde
                       me.openShift(shift.night, shift.slot);
                     }}
                   >
+                    {content}
+                  </button>
+                ) : toAdmin ? (
+                  <button className="list-item inbox-item" onClick={toAdmin}>
                     {content}
                   </button>
                 ) : (
