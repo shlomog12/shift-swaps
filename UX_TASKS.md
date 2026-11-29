@@ -198,6 +198,8 @@ Second review (after the paid swaps, notifications, phones and act-as work):
 100. Fix: a calendar sync request never picked up (queued before the trigger existed) blocked all later ones
     for that person. Only a request from the last 2 minutes now counts as waiting; unstarted ones older than
     10 minutes are closed (once now, and by the daily job).
+    Cause found: the calendar trigger had a mistyped project address ("Could not resolve hostname"); the trigger
+    file now takes the address from the working push trigger, so nothing is typed by hand.
 68. Shift sheet, admin edit: "בלוח המקורי: X" when the current assignee differs, with "החזרה למקורי".
 69. The reminder time (20:00 in winter, 21:00 in summer, from the 18:00 UTC job) in the profile and the
     notifications offer; a toast when reminders are turned on or off.
