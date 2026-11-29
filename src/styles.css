@@ -2700,3 +2700,31 @@ label + .toggle-row,
   padding: 0.15rem 0.4rem;
   overflow-wrap: anywhere;
 }
+
+details.past-activity {
+  margin-top: 1.25rem;
+}
+
+details.past-activity h3 {
+  font-size: 0.95rem;
+  margin: 0.75rem 0 0.4rem;
+  color: var(--muted);
+}
+
+.inbox-older {
+  display: block;
+  margin: 0.75rem auto 0.25rem;
+}
+
+.inbox-keep {
+  text-align: center;
+}
+
+/* Admin item: room between the mode button, the notification toggle and the act-as block. */
+.admin-section > button {
+  margin-bottom: 0.9rem;
+}
+
+.admin-section > .toggle-row {
+  margin: 0.4rem 0 1.1rem;
+}

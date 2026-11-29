@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { api } from '../lib/api';
 import { formatDateTime } from '../lib/dates';
 import { useFocusTrap } from '../lib/focusTrap';
@@ -7,6 +7,9 @@ import { shiftOfNotice } from '../lib/share';
 import type { AppNotification } from '../lib/types';
 import { BellIcon } from './Icons';
 import { SkeletonList } from './Skeleton';
+
+const RECENT_MS = 2 * 24 * 60 * 60_000;
+const MIN_SHOWN = 3;
 
 /** The latest inbox entries; null before the inbox migration (the bell is then hidden). */
 export function useInbox() {
@@ -48,6 +51,7 @@ export function InboxSheet({
   const { refresh } = useRefresh();
   const ref = useRef<HTMLDivElement>(null);
   useFocusTrap(ref);
+  const [showOlder, setShowOlder] = useState(false);
   // What was unread when the sheet opened stays marked as new until it closes.
   const fresh = useRef(new Set((items ?? []).filter((n) => !n.read_at).map((n) => n.id)));
 
@@ -61,6 +65,14 @@ export function InboxSheet({
     if (fresh.current.size === 0) return;
     api.markNotificationsRead().then(refresh, () => undefined);
   }, [refresh]);
+
+  // At first: what is new, plus the last two days (at least the latest three). Older notices behind a link.
+  const all = items ?? [];
+  const since = Date.now() - RECENT_MS;
+  let recentCount = all.filter((n) => fresh.current.has(n.id) || Date.parse(n.created_at) >= since).length;
+  recentCount = Math.max(recentCount, Math.min(MIN_SHOWN, all.length));
+  const shown = showOlder ? all : all.slice(0, recentCount);
+  const olderCount = all.length - shown.length;
 
   return (
     <div className="sheet-backdrop" onClick={onClose}>
@@ -77,8 +89,7 @@ export function InboxSheet({
           <div>
             <h2 id="inbox-title">הודעות</h2>
             <p className="muted small">
-              כל מה שנשלח {me.actingFor ? `ל${me.actingFor}` : 'אליך'}: התנדבויות, הצעות, אישורים ותזכורות.
-              לחיצה על הודעה פותחת את המשמרת. נשמר 60 יום.
+              לחיצה על הודעה פותחת את המשמרת{me.actingFor ? ` (הודעות של ${me.actingFor})` : ''}.
             </p>
           </div>
           <button className="icon" aria-label="סגירה" onClick={onClose}>
@@ -88,7 +99,7 @@ export function InboxSheet({
         {!items && <SkeletonList rows={4} />}
         {items && items.length === 0 && <p className="empty">אין הודעות עדיין.</p>}
         <ul className="inbox-list">
-          {(items ?? []).map((n) => {
+          {shown.map((n) => {
             const shift = shiftOfNotice(n);
             const toAdmin = !shift && /[?&]tab=admin\b/.test(n.url ?? '') ? onOpenAdmin : undefined;
             const content = (
@@ -123,6 +134,12 @@ export function InboxSheet({
             );
           })}
         </ul>
+        {olderCount > 0 && (
+          <button className="link inbox-older" onClick={() => setShowOlder(true)}>
+            {olderCount === 1 ? 'הצגת הודעה קודמת אחת' : `הצגת ${olderCount} הודעות קודמות`}
+          </button>
+        )}
+        {showOlder && all.length > 0 && <p className="muted small inbox-keep">הודעות נשמרות 60 יום.</p>}
       </div>
     </div>
   );

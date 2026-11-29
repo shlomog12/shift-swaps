@@ -5,7 +5,7 @@ import { useAction, useMe, useQuery, useRoster } from '../lib/hooks';
 import { api } from '../lib/api';
 import { loadMyOffers, loadSentRequests } from '../lib/queries';
 import { myShiftsText } from '../lib/rosterText';
-import type { Shift, SwapOffer } from '../lib/types';
+import type { Shift, SwapOffer, SwapRequest } from '../lib/types';
 import { ShiftListItem } from './Board';
 import { useFeedback } from './Feedback';
 import { DecisionsCard } from './Summary';
@@ -39,6 +39,50 @@ export function MyShifts() {
   const shown = showAll ? mine : mine.filter((s) => s.night <= monthEnd);
   const hiddenCount = mine.length - shown.length;
 
+  const waitingOffers = (offers.data ?? []).filter((o) => o.status === 'pending');
+  const doneOffers = (offers.data ?? []).filter((o) => o.status !== 'pending');
+  const waitingSent = (sent.data ?? []).filter((r) => r.status === 'pending');
+  const doneSent = (sent.data ?? []).filter((r) => r.status !== 'pending');
+
+  function offerRow(o: SwapOffer) {
+    return (
+      <li key={`o${o.id}`}>
+        <button className="list-item" onClick={() => me.openShift(o.night, o.slot)}>
+          <span className="list-main">
+            <strong>
+              {formatDate(o.night)} · {slotTime(o.night, o.slot)}
+            </strong>
+            <span className="muted small">
+              {nightShortLabel(o.night)} · התנדבות במקום {o.requester}
+            </span>
+          </span>
+          <span className={`list-side status-${o.status}`}>{STATUS_TEXT[o.status]}</span>
+        </button>
+      </li>
+    );
+  }
+
+  function requestRow(r: SwapRequest) {
+    return (
+      <li key={`r${r.id}`}>
+        <button className="list-item" onClick={() => me.openShift(r.night, r.slot)}>
+          <span className="list-main">
+            <strong>{shiftText(r.night, r.slot)}</strong>
+            <span className="muted small">
+              הצעה ל{r.owner} · {giveText(r)}
+            </span>
+          </span>
+          <span className={`list-side status-${r.status}`}>{REQUEST_STATUS[r.status]}</span>
+        </button>
+        {r.status === 'pending' && (
+          <button className="link small" disabled={busy} onClick={() => withdraw(r.id)}>
+            ביטול ההצעה
+          </button>
+        )}
+      </li>
+    );
+  }
+
   async function withdraw(requestId: number) {
     const ok = await confirm({ title: 'לבטל את ההצעה?', confirmLabel: 'ביטול ההצעה', cancelLabel: 'השארה', danger: true });
     if (ok) run(() => api.withdrawSwapRequest(requestId), () => toast('ההצעה בוטלה'));
@@ -65,50 +109,36 @@ export function MyShifts() {
         </button>
       )}
 
-      <h2>ההתנדבויות שלי</h2>
-      {offers.data && offers.data.length === 0 && <p className="empty">עוד לא התנדבת לחילוף.</p>}
-      <ul className="list">
-        {(offers.data ?? []).map((o) => (
-          <li key={o.id}>
-            <button className="list-item" onClick={() => me.openShift(o.night, o.slot)}>
-              <span className="list-main">
-                <strong>
-                  {formatDate(o.night)} · {slotTime(o.night, o.slot)}
-                </strong>
-                <span className="muted small">
-                  {nightShortLabel(o.night)} · במקום {o.requester}
-                </span>
-              </span>
-              <span className={`list-side status-${o.status}`}>{STATUS_TEXT[o.status]}</span>
-            </button>
-          </li>
-        ))}
-      </ul>
-
-      <h2>הצעות החלפה ששלחתי</h2>
-      {sent.data && sent.data.length === 0 && (
-        <p className="empty">עוד לא שלחת הצעות. אפשר להציע החלפה בלחיצה על משמרת של מישהו אחר.</p>
+      {/* Still waiting for an answer: shown here. Everything already decided is folded away below. */}
+      {waitingOffers.length + waitingSent.length > 0 && (
+        <>
+          <h2>ממתינות לתשובה</h2>
+          <ul className="list">
+            {waitingOffers.map(offerRow)}
+            {waitingSent.map(requestRow)}
+          </ul>
+        </>
       )}
-      <ul className="list">
-        {(sent.data ?? []).map((r) => (
-          <li key={r.id}>
-            <button className="list-item" onClick={() => me.openShift(r.night, r.slot)}>
-              <span className="list-main">
-                <strong>{shiftText(r.night, r.slot)}</strong>
-                <span className="muted small">
-                  מ{r.owner} · {giveText(r)}
-                </span>
-              </span>
-              <span className={`list-side status-${r.status}`}>{REQUEST_STATUS[r.status]}</span>
-            </button>
-            {r.status === 'pending' && (
-              <button className="link small" disabled={busy} onClick={() => withdraw(r.id)}>
-                ביטול ההצעה
-              </button>
-            )}
-          </li>
-        ))}
-      </ul>
+
+      {doneOffers.length + doneSent.length > 0 && (
+        <details className="advanced past-activity">
+          <summary>
+            התנדבויות והצעות קודמות ({doneOffers.length + doneSent.length})
+          </summary>
+          {doneOffers.length > 0 && (
+            <>
+              <h3>התנדבויות</h3>
+              <ul className="list">{doneOffers.map(offerRow)}</ul>
+            </>
+          )}
+          {doneSent.length > 0 && (
+            <>
+              <h3>הצעות החלפה ששלחתי</h3>
+              <ul className="list">{doneSent.map(requestRow)}</ul>
+            </>
+          )}
+        </details>
+      )}
       {error && <p className="error">{error}</p>}
     </div>
   );
