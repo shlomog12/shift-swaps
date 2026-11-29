@@ -2577,3 +2577,96 @@ label + .toggle-row,
   flex: none;
   align-self: center;
 }
+
+/* Profile: one line per part, with its status; the details open under it. */
+.profile-items {
+  margin-top: 0.6rem;
+  border-top: 1px solid var(--border);
+}
+
+.profile-item {
+  border-bottom: 1px solid var(--border);
+}
+
+.profile-item-head {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  padding: 0.85rem 0.1rem;
+  min-height: 52px;
+  text-align: start;
+  color: var(--text);
+}
+
+.profile-item-title {
+  font-weight: 600;
+  flex: 1;
+}
+
+.profile-item-summary {
+  font-size: 0.85rem;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 55%;
+}
+
+.profile-item-summary.ok {
+  color: var(--success);
+}
+
+.profile-item-summary.warn {
+  color: var(--accent);
+}
+
+.profile-item-summary.error {
+  color: var(--danger);
+}
+
+.profile-item-summary.muted {
+  color: var(--muted);
+}
+
+.profile-item-head .icon-svg {
+  flex: none;
+  color: var(--muted);
+  transition: transform 0.15s;
+}
+
+.profile-item.open .profile-item-head .icon-svg {
+  transform: rotate(-90deg);
+}
+
+.profile-item-body {
+  padding: 0 0.1rem 0.8rem;
+}
+
+/* The sections inside keep their content but lose their own title and divider. */
+.profile-item-body .profile-section {
+  border-top: 0;
+  margin-top: 0;
+  padding-top: 0;
+}
+
+.profile-item-body .profile-section > h3 {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .profile-item-head .icon-svg {
+    transition: none;
+  }
+}
+
+.profile-footer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  margin-top: 1rem;
+}

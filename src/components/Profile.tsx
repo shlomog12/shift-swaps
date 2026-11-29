@@ -1,15 +1,18 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useFocusTrap } from '../lib/focusTrap';
 import { useHebrewDates } from '../lib/hebrewSetting';
 import { SYSTEM_ADMIN_LABEL } from '../lib/types';
 import { useAction, useMe, useQuery } from '../lib/hooks';
 import { isIos, isStandalone, useInstall } from '../lib/pwa';
 import { supabase } from '../lib/supabase';
-import { MyPhoneSection } from './MyPhone';
+import { MyPhoneSection, formatPhone } from './MyPhone';
+import { pushState, type PushState } from '../lib/push';
+import { syncEnabled } from '../lib/gcalSync';
+import { useSyncStatus } from '../lib/useGcalSync';
 import { CalendarFeedSection } from './CalendarFeed';
 import { GcalSyncSection } from './GcalSync';
 import { PushSection } from './PushSection';
-import { EyeIcon, ShareIosIcon } from './Icons';
+import { ChevronLeftIcon, EyeIcon, ShareIosIcon } from './Icons';
 import { setShareOffersEnabled, shareOffersEnabled, useFeedback } from './Feedback';
 import { WhatsAppButton, inviteText } from './SwapRequests';
 import { bugReportText, deviceLine, featureRequestText } from '../lib/feedback';
@@ -40,6 +43,45 @@ export function ProfileSheet({
   const me = useMe();
   const acting = me.actingFor;
   const reporter = me.profile.display_name ?? SYSTEM_ADMIN_LABEL;
+  // One part open at a time; tapping the open one closes it.
+  const [openItem, setOpenItem] = useState<string | null>(null);
+  const item = (id: string) => ({ open: openItem === id, onToggle: () => setOpenItem(openItem === id ? null : id) });
+
+  // The one-line status of each part, so what is set up shows without opening anything.
+  const phone = useQuery(api.myPhone, []);
+  const support = useQuery(api.supportContact, []);
+  const gcal = useQuery(api.myGcalStatus, []);
+  const browserSync = useSyncStatus();
+  const [push, setPush] = useState<PushState | null>(null);
+  useEffect(() => {
+    pushState().then(setPush, () => setPush('unsupported'));
+  }, [openItem]);
+  const calendarSummary: { text: string; tone?: Tone } = gcal.data
+    ? !gcal.data.connected
+      ? { text: 'לא מחובר', tone: 'muted' }
+      : gcal.data.last_error === 'revoked'
+        ? { text: 'צריך להתחבר מחדש', tone: 'warn' }
+        : gcal.data.last_error
+          ? { text: 'הסנכרון נכשל', tone: 'error' }
+          : { text: 'מחובר ✓', tone: 'ok' }
+    : !syncEnabled()
+      ? { text: 'לא מחובר', tone: 'muted' }
+      : browserSync.state === 'needs-login'
+        ? { text: 'צריך להתחבר מחדש', tone: 'warn' }
+        : browserSync.state === 'error'
+          ? { text: 'הסנכרון נכשל', tone: 'error' }
+          : { text: 'מחובר ✓', tone: 'ok' };
+  const pushSummary: { text: string; tone?: Tone } =
+    push === 'on'
+      ? { text: 'פועלות ✓', tone: 'ok' }
+      : push === 'blocked'
+        ? { text: 'חסומות בדפדפן', tone: 'warn' }
+        : push === 'needs-install'
+          ? { text: 'דורש התקנה', tone: 'muted' }
+          : push === 'unsupported'
+            ? { text: 'לא נתמך כאן', tone: 'muted' }
+            : { text: 'כבויות', tone: 'muted' };
+
   const { confirm, toast } = useFeedback();
   const { canInstall, install } = useInstall();
   const showInstall = !isStandalone() && (canInstall || isIos());
@@ -97,9 +139,89 @@ export function ProfileSheet({
           </button>
         )}
 
-        {admin && (
-          <section className="profile-section admin-section">
-            <h3>ניהול</h3>
+        {/* Each part is one line with its status; tapping it opens the details. One open at a time. */}
+        <div className="profile-items">
+          {!acting && me.profile.display_name && (
+            <ProfileItem id="calendar" title="יומן גוגל" summary={calendarSummary.text} tone={calendarSummary.tone} {...item('calendar')}>
+              <GcalSyncSection />
+              <details className="advanced">
+                <summary>
+                  <strong>מתקדם:</strong> מנוי ליומן באייפון או באפליקציות אחרות
+                </summary>
+                <CalendarFeedSection />
+              </details>
+            </ProfileItem>
+          )}
+          {!acting && (
+            <ProfileItem id="push" title="התראות לטלפון" summary={pushSummary.text} tone={pushSummary.tone} {...item('push')}>
+              <PushSection />
+            </ProfileItem>
+          )}
+          {!me.readOnly && !me.actingUnregistered && (
+            <ProfileItem
+              id="phone"
+              title={acting ? `מספר הטלפון של ${acting}` : 'מספר הטלפון שלי'}
+              summary={phone.data ? <span className="ltr-inline">{formatPhone(phone.data)}</span> : 'לא הוגדר'}
+              tone={phone.data ? undefined : 'muted'}
+              {...item('phone')}
+            >
+              <MyPhoneSection />
+            </ProfileItem>
+          )}
+          <ProfileItem
+            id="settings"
+            title="הגדרות"
+            summary={[hebrew && 'תאריך עברי', offers && 'הצעות וואטסאפ'].filter(Boolean).join(' · ') || 'רגיל'}
+            {...item('settings')}
+          >
+            <section className="profile-section">
+          <label className="toggle-row">
+            <input
+              type="checkbox"
+              checked={offers}
+              onChange={(e) => {
+                setOffers(e.target.checked);
+                setShareOffersEnabled(e.target.checked);
+              }}
+            />
+            <span>
+              אחרי פעולה, להציע לשלוח עדכון בוואטסאפ
+              <span className="muted small"> (למשל אחרי התנדבות או אישור)</span>
+            </span>
+          </label>
+          <label className="toggle-row">
+            <input type="checkbox" checked={hebrew} onChange={(e) => setHebrew(e.target.checked)} />
+            <span>
+              הצגת תאריך עברי
+              <span className="muted small"> (ביומן, ברשימות ובחלון המשמרת. חגים מסומנים תמיד)</span>
+            </span>
+          </label>
+            </section>
+          </ProfileItem>
+          {showInstall && (
+            <ProfileItem id="install" title="התקנה כאפליקציה" summary="לא מותקנת" tone="muted" {...item('install')}>
+              <section className="profile-section">
+            <p className="muted small">אייקון במסך הבית, פתיחה במסך מלא בלי שורת הדפדפן.</p>
+            {canInstall ? (
+              <button
+                className="primary"
+                onClick={async () => {
+                  if (await install()) toast('האפליקציה הותקנה');
+                }}
+              >
+                התקנה במסך הבית
+              </button>
+            ) : (
+              <p className="small">
+                בספארי: לחיצה על כפתור השיתוף <ShareIosIcon /> ואז <strong>"הוספה למסך הבית"</strong>.
+              </p>
+            )}
+              </section>
+            </ProfileItem>
+          )}
+          {admin && (
+            <ProfileItem id="admin" title="ניהול" summary={admin.mode ? 'מצב מנהל' : 'מצב משתמש'} {...item('admin')}>
+              <section className="profile-section admin-section">
             {admin.canSwitch && (
               <>
                 <p className="muted small">
@@ -124,79 +246,31 @@ export function ProfileSheet({
                 </button>
               </>
             )}
-          </section>
-        )}
-
-        {showInstall && (
-          <section className="profile-section">
-            <h3>התקנה כאפליקציה</h3>
-            <p className="muted small">אייקון במסך הבית, פתיחה במסך מלא בלי שורת הדפדפן.</p>
-            {canInstall ? (
-              <button
-                className="primary"
-                onClick={async () => {
-                  if (await install()) toast('האפליקציה הותקנה');
-                }}
-              >
-                התקנה במסך הבית
-              </button>
-            ) : (
-              <p className="small">
-                בספארי: לחיצה על כפתור השיתוף <ShareIosIcon /> ואז <strong>"הוספה למסך הבית"</strong>.
-              </p>
-            )}
-          </section>
-        )}
-
-        {/* While acting for someone, the calendar link would be theirs (and "new link" would break their
-            subscription), and notifications belong to this device and account: both stay hidden. */}
-        {!acting && me.profile.display_name && <GcalSyncSection />}
-        {!acting && me.profile.display_name && <CalendarFeedSection />}
-        {!me.readOnly && !me.actingUnregistered && <MyPhoneSection />}
-        {!acting && <PushSection />}
-
-        <section className="profile-section">
-          <h3>הגדרות</h3>
-          <label className="toggle-row">
-            <input
-              type="checkbox"
-              checked={offers}
-              onChange={(e) => {
-                setOffers(e.target.checked);
-                setShareOffersEnabled(e.target.checked);
-              }}
-            />
-            <span>
-              אחרי פעולה, להציע לשלוח עדכון בוואטסאפ
-              <span className="muted small"> (למשל אחרי התנדבות או אישור)</span>
-            </span>
-          </label>
-          <label className="toggle-row">
-            <input type="checkbox" checked={hebrew} onChange={(e) => setHebrew(e.target.checked)} />
-            <span>
-              הצגת תאריך עברי
-              <span className="muted small"> (ביומן, ברשימות ובחלון המשמרת. חגים מסומנים תמיד)</span>
-            </span>
-          </label>
-        </section>
-
-        <SupportSection reporter={reporter} isAdmin={Boolean(admin)} />
-
-        <section className="profile-section">
-          <h3>הזמנה לאפליקציה</h3>
+              </section>
+            </ProfileItem>
+          )}
+          {(support.data?.phone || admin) && (
+            <ProfileItem id="support" title="באג או רעיון לשיפור" {...item('support')}>
+              <SupportSection reporter={reporter} isAdmin={Boolean(admin)} />
+            </ProfileItem>
+          )}
+          <ProfileItem id="invite" title="הזמנה לאפליקציה" {...item('invite')}>
+            <section className="profile-section">
           <p className="muted small">יש בשמירה מי שעוד לא הצטרפו? אפשר לשלוח להם קישור והסבר קצר.</p>
           <WhatsAppButton text={inviteText()} label="הזמנה בוואטסאפ" />
-        </section>
+            </section>
+          </ProfileItem>
+        </div>
 
-
-        <section className="profile-section">
-          <button className="danger" onClick={signOut}>
+        <div className="profile-footer">
+          <button className="link danger small" onClick={signOut}>
             התנתקות
           </button>
-          <p className="small">
-            <a href="./privacy.html">מדיניות פרטיות</a>
-          </p>
-        </section>
+          <span className="muted small">·</span>
+          <a className="small" href="./privacy.html">
+            מדיניות פרטיות
+          </a>
+        </div>
       </div>
     </div>
   );
@@ -267,5 +341,41 @@ function AdminNotify() {
       </label>
       {error && <p className="error small">{error}</p>}
     </>
+  );
+}
+
+type Tone = 'ok' | 'warn' | 'error' | 'muted';
+
+/** One part of the profile: a line with its title and status; tapping it opens the details below. */
+function ProfileItem({
+  id,
+  title,
+  summary,
+  tone,
+  open,
+  onToggle,
+  children,
+}: {
+  id: string;
+  title: ReactNode;
+  summary?: ReactNode;
+  tone?: Tone;
+  open: boolean;
+  onToggle: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <section className={open ? 'profile-item open' : 'profile-item'}>
+      <button className="profile-item-head" aria-expanded={open} aria-controls={`profile-${id}`} onClick={onToggle}>
+        <span className="profile-item-title">{title}</span>
+        {summary && <span className={`profile-item-summary${tone ? ` ${tone}` : ''}`}>{summary}</span>}
+        <ChevronLeftIcon size={18} />
+      </button>
+      {open && (
+        <div id={`profile-${id}`} className="profile-item-body">
+          {children}
+        </div>
+      )}
+    </section>
   );
 }

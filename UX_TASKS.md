@@ -200,6 +200,9 @@ Second review (after the paid swaps, notifications, phones and act-as work):
     10 minutes are closed (once now, and by the daily job).
     Cause found: the calendar trigger had a mistyped project address ("Could not resolve hostname"); the trigger
     file now takes the address from the working push trigger, so nothing is typed by hand.
+101. Profile as one line per part, each with its status ("מחובר ✓", "חסומות בדפדפן" in amber, the phone number,
+    "מצב מנהל"…); tapping a line opens its details, one at a time. The calendar subscription moved under
+    "advanced" inside "יומן גוגל"; sign out and privacy are a small line at the bottom.
 68. Shift sheet, admin edit: "בלוח המקורי: X" when the current assignee differs, with "החזרה למקורי".
 69. The reminder time (20:00 in winter, 21:00 in summer, from the 18:00 UTC job) in the profile and the
     notifications offer; a toast when reminders are turned on or off.
