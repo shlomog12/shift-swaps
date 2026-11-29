@@ -213,6 +213,10 @@ Second review (after the paid swaps, notifications, phones and act-as work):
 104. Google: `calendar.app.created` is a non-sensitive scope, so no app verification and no 100-user cap.
     The site is verified in Search Console (file `public/google528c1a9b7a81dd06.html`, keep it); what is left
     is the branding verification (Branding page → verify) so the app's name shows on Google's consent screen.
+105. Branding verification is not possible as things are: the Supabase sign-in domain (…supabase.co) is an
+    authorized domain that cannot be verified as ours (only a Supabase custom domain would change that). So the
+    sign-in screen now says Google's window will show "to continue to <…supabase.co>" and that this is the app's
+    server. Its description no longer mentions taking open shifts.
 68. Shift sheet, admin edit: "בלוח המקורי: X" when the current assignee differs, with "החזרה למקורי".
 69. The reminder time (20:00 in winter, 21:00 in summer, from the 18:00 UTC job) in the profile and the
     notifications offer; a toast when reminders are turned on or off.

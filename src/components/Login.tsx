@@ -3,8 +3,17 @@ import { api } from '../lib/api';
 import { useQuery, useRefresh } from '../lib/hooks';
 import { appLink } from '../lib/share';
 import type { UserStatus } from '../lib/types';
-import { supabase } from '../lib/supabase';
+import { supabase, supabaseUrl } from '../lib/supabase';
 import { WhatsAppButton } from './SwapRequests';
+
+/** The sign-in server's address, as Google's account chooser shows it ("to continue to …"). */
+const authHost = (() => {
+  try {
+    return new URL(supabaseUrl).host;
+  } catch {
+    return 'supabase.co';
+  }
+})();
 
 export function Login() {
   const [error, setError] = useState<string | null>(null);
@@ -23,10 +32,14 @@ export function Login() {
       <div className="card login">
         <img src="./icon.svg" alt="" width={72} height={72} />
         <h1>משמרות וחילופים</h1>
-        <p>לוח המשמרות של השמירה: לקיחת משמרות פנויות, בקשות חילוף ואישורן.</p>
+        <p>לוח המשמרות של השמירה: בקשות חילוף, התנדבויות ואישורן.</p>
         <button className="primary big" onClick={signIn}>
           התחברות עם Google
         </button>
+        <p className="muted small">
+          בחלון של Google יופיע &quot;to continue to <span className="ltr-inline">{authHost}</span>&quot;. זו הכתובת של
+          השרת של האפליקציה, וזה תקין.
+        </p>
         <p className="muted small">כל פעולה נרשמת בהיסטוריה עם חשבון הגוגל שביצע אותה.</p>
         {error && <p className="error">{error}</p>}
         <p className="small">
