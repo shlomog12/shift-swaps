@@ -207,6 +207,9 @@ Second review (after the paid swaps, notifications, phones and act-as work):
     the calendar link, Google Calendar (only the app's own "שמירות" calendar, the stored permission, how to
     disconnect) with Google's Limited Use statement (needed for Google's verification), acting on behalf, history
     privacy, WhatsApp. No e-mails are sent (the queue was never delivered), so Brevo and the e-mail part are gone.
+103. Notices no longer go into the e-mail queue (it was never delivered and only kept names and addresses);
+    the queued ones are deleted. Every notice still reaches the inbox and, when on, the phone. The README's
+    setup now has phone notifications and Google Calendar sections; "share my shifts" got room below it.
 68. Shift sheet, admin edit: "בלוח המקורי: X" when the current assignee differs, with "החזרה למקורי".
 69. The reminder time (20:00 in winter, 21:00 in summer, from the 18:00 UTC job) in the profile and the
     notifications offer; a toast when reminders are turned on or off.
@@ -302,6 +305,7 @@ Done in code, waiting for steps in Supabase. Order matters: database first, then
 - [x] (applied) **Simpler paid swaps (task 80)**: SQL Editor → run all of
       `supabase/migrations/20261214000000_simple_paid_swaps.sql`. Until then approving a paid swap still
       records a payment and sends "pay" / "received" notices, which the app no longer shows.
+- [ ] **No e-mails (task 103)**: SQL Editor → run all of `supabase/migrations/20261223000000_no_emails.sql`.
 - [x] (applied; trigger address fixed by hand, a sync now takes ~2 seconds) **Calendar queue fix (task 100)**: SQL Editor → run all of `supabase/migrations/20261222000000_gcal_queue_fix.sql`.
 - [x] (applied) **Admin notices (task 99)**: SQL Editor → run all of `supabase/migrations/20261221000000_admin_notify.sql`.
       Then profile → ניהול → tick "התראה כשמשתמש חדש מחכה לאישור".

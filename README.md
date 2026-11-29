@@ -90,8 +90,8 @@ their roster name is in it). Only admins see all of it. The database enforces th
 4. In the app: profile → "התראות לטלפון" → turn on, then "שליחת התראת בדיקה".
 
 The app sends no e-mails: every notice goes to the in-app inbox and, when turned on, to the phone.
-`email_outbox` still collects messages, but nothing delivers them. Delivering them (Brevo, `send-emails`) is
-optional and not set up in production; it would also need the privacy policy updated.
+Notices no longer go into `email_outbox` (migration `20261223000000_no_emails.sql`). Sending e-mails again
+(Brevo, `send-emails`) would need those notices restored and the privacy policy updated.
 
 ### 6. Google Calendar sync
 

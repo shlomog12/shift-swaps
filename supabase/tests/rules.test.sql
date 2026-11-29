@@ -35,6 +35,12 @@ $$;
 
 grant execute on all functions in schema test to authenticated;
 
+-- Notices, as each person receives them (the in-app inbox; the app sends no e-mails).
+create view test.mail as
+  select p.email as to_email, n.title as subject, n.body, null::timestamptz as sent_at
+  from public.notifications n join public.profiles p on p.id = n.user_id;
+grant select on test.mail to authenticated;
+
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-00000000000a', 'admin@example.com'),
   ('00000000-0000-0000-0000-00000000000b', 'b@example.com'),
@@ -175,14 +181,16 @@ select test.eq(public.admin_delete_nights((select f2 from test.d), (select f2 fr
 select test.eq((select count(*) from public.roster_names() where name = 'חסן' and not claimed), 1::bigint, 'roster names');
 
 reset role;
-select test.eq((select count(*) from public.email_outbox where to_email = 'b@example.com'), 3::bigint, 'b e-mails: approved, one per offer');
-select test.eq((select count(*) from public.email_outbox where to_email = 'c@example.com'), 3::bigint, 'c e-mails: approved, offer approved, request cancelled');
-select test.eq((select count(*) from public.email_outbox where to_email = 'd@example.com'), 4::bigint, 'd e-mails: approved, declined, two offers on own shift');
+select test.eq((select count(*) from test.mail where to_email = 'b@example.com'), 3::bigint, 'b e-mails: approved, one per offer');
+select test.eq((select count(*) from test.mail where to_email = 'c@example.com'), 3::bigint, 'c e-mails: approved, offer approved, request cancelled');
+select test.eq((select count(*) from test.mail where to_email = 'd@example.com'), 4::bigint, 'd e-mails: approved, declined, two offers on own shift');
 
 -- A new sign-up notifies the admins (A and B by now) and can be rejected.
 insert into auth.users (id, email, raw_user_meta_data)
 values ('00000000-0000-0000-0000-00000000000e', 'e@example.com', '{"full_name": "Eve Stranger"}');
-select test.eq((select count(*) from public.email_outbox where subject like '%Eve Stranger%'), 2::bigint, 'admins told about new user');
+select test.eq((select count(*) from test.mail where body like '%Eve Stranger%'), 0::bigint,
+               'admins are told about a new user only if they asked (see the admin notices test)');
+select test.eq((select count(*) from public.email_outbox), 0::bigint, 'no e-mails are queued');
 select test.eq((select google_name from public.profiles where email = 'e@example.com'), 'Eve Stranger', 'google name stored');
 set role authenticated;
 select test.as_user('00000000-0000-0000-0000-00000000000a');
@@ -229,7 +237,7 @@ select test.eq((select count(*) from public.swap_offers where night = (select f1
 select test.eq((select details->>'user' from public.audit_log where action = 'delete_user'), 'לוי חדש', 'delete logged');
 reset role;
 select test.eq((select count(*) from auth.users where email = 'd@example.com'), 0::bigint, 'auth account removed');
-select test.eq((select count(*) from public.email_outbox where to_email = 'd@example.com' and sent_at is null), 0::bigint,
+select test.eq((select count(*) from test.mail where to_email = 'd@example.com' and sent_at is null), 0::bigint,
                'unsent e-mails dropped');
 insert into auth.users (id, email) values ('00000000-0000-0000-0000-00000000000d', 'd@example.com');
 select test.eq((select status from public.profiles where email = 'd@example.com'), 'pending', 'returning user starts over');
@@ -276,7 +284,7 @@ select test.eq((select status from public.swap_requests where id = :r3), 'cancel
 select test.as_user('00000000-0000-0000-0000-00000000000b');
 select test.expect_error(format('select public.accept_swap_request(%s)', :r3), 'request_not_pending');
 reset role;
-select test.eq((select count(*) from public.email_outbox where subject like '%מבקש/ת %את המשמרת שלך%'
+select test.eq((select count(*) from test.mail where subject like '%מבקש/ת %את המשמרת שלך%'
                 or subject like '%מבקש/ת להחליף%'), 3::bigint, 'owners told about requests (חסן has no account)');
 
 -- Phones: anyone can add one; signed-in users (even pending ones) see admins who added one, and approved
@@ -355,9 +363,9 @@ select test.eq((select note from public.swap_offers where id = :noted_offer), '�
 select public.send_swap_request(:'n1', 1::smallint, :'n2', 1::smallint, 'נוח לי יותר') as noted_request \gset
 select test.eq((select note from public.swap_requests where id = :noted_request), 'נוח לי יותר', 'request note stored');
 reset role;
-select test.eq((select count(*) from public.email_outbox where body like '%הערה: יכול/ה רק עד 05:00'), 1::bigint,
+select test.eq((select count(*) from test.mail where body like '%הערה: יכול/ה רק עד 05:00'), 1::bigint,
                'offer e-mail carries the note');
-select test.eq((select count(*) from public.email_outbox where body like '%הערה: נוח לי יותר'), 1::bigint,
+select test.eq((select count(*) from test.mail where body like '%הערה: נוח לי יותר'), 1::bigint,
                'direct offer e-mail carries the note');
 set role authenticated;
 
@@ -501,9 +509,9 @@ select test.as_user('00000000-0000-0000-0000-00000000000a');
 select public.accept_swap_request(:paid_req);
 reset role;
 select test.eq((select count(*) from public.swap_payments), 0::bigint, 'no payment records');
-select test.eq((select count(*) from public.email_outbox where subject = 'סוכם תשלום של ₪120 ל-' || :'c_name'), 1::bigint,
+select test.eq((select count(*) from test.mail where subject = 'סוכם תשלום של ₪120 ל-' || :'c_name'), 1::bigint,
                'the owner is told when an admin approved');
-select test.eq((select count(*) from public.email_outbox where subject like 'סוכם תשלום של ₪250%'), 0::bigint,
+select test.eq((select count(*) from test.mail where subject like 'סוכם תשלום של ₪250%'), 0::bigint,
                'no notice when the owner approved');
 
 -- Phone notifications: devices subscribe, notices are queued for subscribed users, reminders the evening
