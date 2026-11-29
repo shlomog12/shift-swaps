@@ -305,7 +305,7 @@ Done in code, waiting for steps in Supabase. Order matters: database first, then
 - [x] (applied) **Simpler paid swaps (task 80)**: SQL Editor → run all of
       `supabase/migrations/20261214000000_simple_paid_swaps.sql`. Until then approving a paid swap still
       records a payment and sends "pay" / "received" notices, which the app no longer shows.
-- [ ] **No e-mails (task 103)**: SQL Editor → run all of `supabase/migrations/20261223000000_no_emails.sql`.
+- [x] (applied, queue empty) **No e-mails (task 103)**: SQL Editor → run all of `supabase/migrations/20261223000000_no_emails.sql`.
 - [x] (applied; trigger address fixed by hand, a sync now takes ~2 seconds) **Calendar queue fix (task 100)**: SQL Editor → run all of `supabase/migrations/20261222000000_gcal_queue_fix.sql`.
 - [x] (applied) **Admin notices (task 99)**: SQL Editor → run all of `supabase/migrations/20261221000000_admin_notify.sql`.
       Then profile → ניהול → tick "התראה כשמשתמש חדש מחכה לאישור".
