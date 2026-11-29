@@ -29,7 +29,7 @@ import {
 } from './lib/hooks';
 import { awaitingMyDecision, incomingForMe } from './lib/attention';
 import { useOnline } from './lib/pwa';
-import { useGcalSync } from './lib/useGcalSync';
+import { useGcalSync, useServerGcalOnOpen } from './lib/useGcalSync';
 import { loadIncomingRequests, loadPendingOffers, loadProfile, loadUpcomingShifts } from './lib/queries';
 import { clearSharedShift, readSharedShift } from './lib/share';
 import { isConfigured, supabase } from './lib/supabase';
@@ -228,6 +228,7 @@ function Shell({ profile, email }: { profile: Profile; email: string }) {
   );
   // My shifts in Google Calendar, kept up to date while the app is open (not while acting for someone).
   useGcalSync(upcoming.data, me.isMine, !viewing && Boolean(profile.display_name));
+  useServerGcalOnOpen(!viewing && Boolean(profile.display_name), api.myGcalStatus, () => api.gcal({ action: 'sync' }));
 
   const decisionCount = useMemo(() => {
     const shifts = upcoming.data ?? [];

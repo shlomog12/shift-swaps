@@ -90,3 +90,35 @@ export function useGcalSync(shifts: Shift[] | undefined, isMine: (name: string |
     return () => window.clearTimeout(timer);
   }, [shifts, active]);
 }
+
+const SERVER_SYNC_KEY = 'gcal-server-sync-at';
+const SERVER_SYNC_EVERY = 15 * 60_000;
+
+/**
+ * With the server sync connected: asks the server to sync my calendar when the app opens (at most every 15
+ * minutes), so an event deleted or changed in the calendar comes back without waiting for a shift change.
+ * Not while an admin acts for someone else; silent on any failure (the daily sync is the safety net).
+ */
+export function useServerGcalOnOpen(
+  active: boolean,
+  status: () => Promise<{ connected: boolean } | null>,
+  sync: () => Promise<unknown>,
+) {
+  useEffect(() => {
+    if (!active) return;
+    const last = Number(localStorage.getItem(SERVER_SYNC_KEY) ?? 0);
+    if (Date.now() - last < SERVER_SYNC_EVERY) return;
+    let cancelled = false;
+    status()
+      .then((s) => {
+        if (cancelled || !s?.connected) return;
+        localStorage.setItem(SERVER_SYNC_KEY, String(Date.now()));
+        return sync();
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+    // Once per app open (and when acting for someone ends).
+  }, [active]);
+}

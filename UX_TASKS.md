@@ -186,6 +186,9 @@ Second review (after the paid swaps, notifications, phones and act-as work):
     to a separate "שמירות" calendar the app creates in the user's account (made again if deleted) and can reach
     nothing else there, so even a leak of the server's tokens and secret would expose only shift calendars.
     "Stop / disconnect and remove" deletes that calendar.
+97. Calendar events deleted or edited by hand come back without waiting for a shift change: the app asks the server
+    to sync when it opens (at most every 15 minutes), and a daily job (03:00 UTC, pg_cron) queues a sync for
+    everyone connected. Finished queue rows older than a week are cleared.
 68. Shift sheet, admin edit: "בלוח המקורי: X" when the current assignee differs, with "החזרה למקורי".
 69. The reminder time (20:00 in winter, 21:00 in summer, from the 18:00 UTC job) in the profile and the
     notifications offer; a toast when reminders are turned on or off.
@@ -281,7 +284,9 @@ Done in code, waiting for steps in Supabase. Order matters: database first, then
 - [x] (applied) **Simpler paid swaps (task 80)**: SQL Editor → run all of
       `supabase/migrations/20261214000000_simple_paid_swaps.sql`. Until then approving a paid swap still
       records a payment and sends "pay" / "received" notices, which the app no longer shows.
-- [ ] **Google Calendar sync from the server (task 95)**, after task 94's Google setup:
+- [ ] **Daily calendar sync (task 97)**: SQL Editor → run all of `supabase/migrations/20261220000000_gcal_daily.sql`.
+      The sync on opening the app needs nothing.
+- [x] (done, works: the "שמירות" calendar shows the shifts) **Google Calendar sync from the server (task 95)**, after task 94's Google setup:
       (0) Google Cloud → Data Access: tick `.../auth/calendar.app.created` and untick `.../auth/calendar.events`.
       (1) SQL Editor → run all of `supabase/migrations/20261218000000_gcal_server_sync.sql`, then all of
           `supabase/migrations/20261219000000_gcal_own_calendar.sql`.
@@ -291,7 +296,7 @@ Done in code, waiting for steps in Supabase. Order matters: database first, then
           → Deploy → turn off "Enforce JWT verification" (the function checks the login itself).
       (4) SQL Editor → run `supabase/dashboard/gcal-outbox-trigger.sql` with PROJECT_REF replaced.
       (5) App → profile → "סנכרון ליומן גוגל" → connect.
-- [ ] **Google Calendar sync (task 94)**, in the app's own Google Cloud project (OAuth client "Shift Swaps",
+- [x] (done) **Google Calendar sync (task 94)**, in the app's own Google Cloud project (OAuth client "Shift Swaps",
       `268365983604-…`, now in the code): (1) the client's Authorized JavaScript origins include
       `https://shlomog12.github.io`; (2) APIs & Services → Library → Google Calendar API → Enable; (3) OAuth
       consent screen / Google Auth Platform → Data Access → add the `.../auth/calendar.events` scope. Until the

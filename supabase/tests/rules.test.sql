@@ -669,4 +669,11 @@ select test.expect_error(format('select * from public.gcal_user_shifts(%L)', '00
                          'permission denied');
 reset role;
 
+-- The daily calendar sync queues one row per connected person, never a second waiting one.
+reset role;
+select public.queue_gcal_all();
+select test.eq((select count(*) from public.gcal_outbox where started_at is null), 1::bigint, 'one waiting row per person');
+update public.gcal_outbox set started_at = now(), done_at = now();
+select test.eq(public.queue_gcal_all(), 1, 'queued again once the last one ran');
+
 \echo 'All rule tests passed.'
