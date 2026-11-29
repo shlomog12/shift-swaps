@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { api } from '../lib/api';
-import { formatDateTime } from '../lib/dates';
+import { formatShortDate, slotTime, timeAgo } from '../lib/dates';
 import { useFocusTrap } from '../lib/focusTrap';
 import { useMe, useQuery, useRefresh } from '../lib/hooks';
 import { shiftOfNotice } from '../lib/share';
@@ -8,8 +8,13 @@ import type { AppNotification } from '../lib/types';
 import { BellIcon } from './Icons';
 import { SkeletonList } from './Skeleton';
 
-const RECENT_MS = 2 * 24 * 60 * 60_000;
-const MIN_SHOWN = 3;
+/** How many notices show at first (more when more are unread). */
+const FIRST_SHOWN = 5;
+
+/** "החילוף אושר – המשמרת שלך: 1.12.2026 00:00-03:00" → "החילוף אושר – המשמרת שלך" (the shift is shown apart). */
+export function noticeHeadline(title: string): string {
+  return title.replace(/[\s:]*\d{1,2}\.\d{1,2}\.\d{4}\s+\d\d:\d\d-\d\d:\d\d\s*$/, '').trim() || title;
+}
 
 /** The latest inbox entries; null before the inbox migration (the bell is then hidden). */
 export function useInbox() {
@@ -66,12 +71,10 @@ export function InboxSheet({
     api.markNotificationsRead().then(refresh, () => undefined);
   }, [refresh]);
 
-  // At first: what is new, plus the last two days (at least the latest three). Older notices behind a link.
+  // At first: the latest few (all the unread ones, if more). Older notices behind a link.
   const all = items ?? [];
-  const since = Date.now() - RECENT_MS;
-  let recentCount = all.filter((n) => fresh.current.has(n.id) || Date.parse(n.created_at) >= since).length;
-  recentCount = Math.max(recentCount, Math.min(MIN_SHOWN, all.length));
-  const shown = showOlder ? all : all.slice(0, recentCount);
+  const firstCount = Math.max(FIRST_SHOWN, all.filter((n) => fresh.current.has(n.id)).length);
+  const shown = showOlder ? all : all.slice(0, firstCount);
   const olderCount = all.length - shown.length;
 
   return (
@@ -102,13 +105,18 @@ export function InboxSheet({
           {shown.map((n) => {
             const shift = shiftOfNotice(n);
             const toAdmin = !shift && /[?&]tab=admin\b/.test(n.url ?? '') ? onOpenAdmin : undefined;
+            // Two short lines: what happened, then which shift and when. The full text only without a shift.
             const content = (
               <>
                 <span className="inbox-title">
-                  {fresh.current.has(n.id) && <span className="tag swap">חדש</span>} {n.title}
+                  {fresh.current.has(n.id) && <span className="inbox-dot" aria-label="חדש" />}
+                  {shift ? noticeHeadline(n.title) : n.title}
                 </span>
-                <span className="small">{n.body}</span>
-                <span className="muted small">{formatDateTime(n.created_at)}</span>
+                {!shift && <span className="small">{n.body}</span>}
+                <span className="muted small">
+                  {shift && `${formatShortDate(shift.night)} · ${slotTime(shift.night, shift.slot)} · `}
+                  {timeAgo(n.created_at)}
+                </span>
               </>
             );
             return (

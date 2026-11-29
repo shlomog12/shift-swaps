@@ -2728,3 +2728,29 @@ details.past-activity h3 {
 .admin-section > .toggle-row {
   margin: 0.4rem 0 1.1rem;
 }
+
+/* Inbox rows: plain lines, not cards. */
+.inbox-list .inbox-item,
+.inbox-list .list-item.inbox-item {
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  margin: 0;
+  padding: 0.55rem 0.2rem;
+  gap: 0.1rem;
+}
+
+.inbox-title {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.inbox-dot {
+  flex: none;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--accent);
+}

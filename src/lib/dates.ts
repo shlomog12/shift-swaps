@@ -218,3 +218,16 @@ export function formatLongDate(iso: string): string {
     timeZone: 'UTC',
   }).format(Date.UTC(y, m - 1, d));
 }
+
+/** "עכשיו", "לפני 5 דק׳", "לפני 3 שעות", "אתמול", or the short date: when a notice arrived. */
+export function timeAgo(timestamp: string, now: Date = new Date()): string {
+  const minutes = Math.floor((now.getTime() - new Date(timestamp).getTime()) / 60_000);
+  if (minutes < 1) return 'עכשיו';
+  if (minutes < 60) return `לפני ${minutes} דק׳`;
+  const hours = Math.floor(minutes / 60);
+  const today = israelNow(now).date;
+  const day = israelNow(new Date(timestamp)).date;
+  if (day === today) return hours === 1 ? 'לפני שעה' : `לפני ${hours} שעות`;
+  if (day === addDays(today, -1)) return 'אתמול';
+  return formatShortDate(day);
+}

@@ -3,6 +3,7 @@ import {
   SLOT_HOURS,
   addDays,
   reminderTime,
+  timeAgo,
   formatLongDate,
   hasStarted,
   formatDateRange,
@@ -69,5 +70,17 @@ describe('reminderTime', () => {
 describe('formatLongDate', () => {
   it('names the month, so 4 January cannot be read as 1 April', () => {
     expect(formatLongDate('2027-01-04')).toBe('יום שני, 4 בינואר 2027');
+  });
+});
+
+describe('timeAgo', () => {
+  const now = new Date('2026-11-29T12:30:00Z'); // 14:30 in Israel
+  it('counts minutes and hours today, then yesterday, then the date', () => {
+    expect(timeAgo('2026-11-29T12:30:00Z', now)).toBe('עכשיו');
+    expect(timeAgo('2026-11-29T12:14:00Z', now)).toBe('לפני 16 דק׳');
+    expect(timeAgo('2026-11-29T11:20:00Z', now)).toBe('לפני שעה');
+    expect(timeAgo('2026-11-29T08:00:00Z', now)).toBe('לפני 4 שעות');
+    expect(timeAgo('2026-11-28T18:00:00Z', now)).toBe('אתמול');
+    expect(timeAgo('2026-11-25T10:00:00Z', now)).toContain('25.11');
   });
 });

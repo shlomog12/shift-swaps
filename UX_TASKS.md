@@ -223,6 +223,9 @@ Second review (after the paid swaps, notifications, phones and act-as work):
 107. Inbox shows what is new and the last two days (at least the latest three); older notices behind
     "הצגת N הודעות קודמות". Shorter header line.
 108. More room around the buttons in the profile's admin item.
+109. Inbox rows as two short lines instead of cards: what happened ("החילוף אושר – המשמרת שלך"), then the shift
+    and how long ago ("1.12 · שלישי · 00:00–03:00 · לפני 21 דק׳"); a dot marks new ones. The full text only for
+    notices without a shift. At first the latest five (all unread ones, if more); the rest behind a link.
 68. Shift sheet, admin edit: "בלוח המקורי: X" when the current assignee differs, with "החזרה למקורי".
 69. The reminder time (20:00 in winter, 21:00 in summer, from the 18:00 UTC job) in the profile and the
     notifications offer; a toast when reminders are turned on or off.
