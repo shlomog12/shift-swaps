@@ -27,7 +27,16 @@ export interface ProfileAdmin {
 }
 
 /** The signed-in user's details and personal settings, opened from the name in the top bar. */
-export function ProfileSheet({ onClose, admin }: { onClose: () => void; admin?: ProfileAdmin }) {
+export function ProfileSheet({
+  onClose,
+  admin,
+  onWelcome,
+}: {
+  onClose: () => void;
+  admin?: ProfileAdmin;
+  /** Opens the welcome checklist again. */
+  onWelcome?: () => void;
+}) {
   const me = useMe();
   const acting = me.actingFor;
   const reporter = me.profile.display_name ?? SYSTEM_ADMIN_LABEL;
@@ -80,6 +89,12 @@ export function ProfileSheet({ onClose, admin }: { onClose: () => void; admin?: 
               ? 'השם ברשימה נבחר פעם אחת. כדי לשנות אותו צריך לפנות למנהל.'
               : 'חשבון אחראי מערכת: מנהל בלי שם ברשימה, שלא משובץ למשמרות.'}
           </p>
+        )}
+
+        {onWelcome && !acting && me.profile.display_name && (
+          <button className="link small" onClick={onWelcome}>
+            ✓ מה כדאי להגדיר? (טלפון, התראות, יומן, התקנה)
+          </button>
         )}
 
         {admin && (

@@ -2530,3 +2530,50 @@ label + .toggle-row,
   align-self: flex-start;
   margin-top: 0.2rem;
 }
+
+/* Welcome checklist */
+.welcome-list {
+  list-style: none;
+  padding: 0;
+  margin: 0.4rem 0 0.8rem;
+}
+
+.welcome-step {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  padding: 0.75rem 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.welcome-check {
+  flex: none;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 50%;
+  border: 2px solid var(--border);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  margin-top: 0.1rem;
+}
+
+.welcome-step.done .welcome-check {
+  border-color: var(--success);
+  background: var(--success);
+  color: #fff;
+}
+
+.welcome-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  min-width: 0;
+}
+
+.welcome-action {
+  flex: none;
+  align-self: center;
+}

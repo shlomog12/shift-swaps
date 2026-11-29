@@ -189,6 +189,9 @@ Second review (after the paid swaps, notifications, phones and act-as work):
 97. Calendar events deleted or edited by hand come back without waiting for a shift change: the app asks the server
     to sync when it opens (at most every 15 minutes), and a daily job (03:00 UTC, pg_cron) queues a sync for
     everyone connected. Finished queue rows older than a week are cleared.
+98. Welcome checklist, once per user (also existing ones, once): right after choosing a name, "what to set up"
+    with a button and a ✓ for each: phone, phone notifications, Google Calendar ("שמירות"), install on the home
+    screen (with the iPhone steps). Skippable, reopened from the profile; it replaces the phone suggestion card.
 68. Shift sheet, admin edit: "בלוח המקורי: X" when the current assignee differs, with "החזרה למקורי".
 69. The reminder time (20:00 in winter, 21:00 in summer, from the 18:00 UTC job) in the profile and the
     notifications offer; a toast when reminders are turned on or off.

@@ -3,7 +3,7 @@ import { Admin } from './components/Admin';
 import { api } from './lib/api';
 import { Board } from './components/Board';
 import { Calendar } from './components/Calendar';
-import { PhoneTip } from './components/MyPhone';
+import { WelcomeSheet, welcomeDone } from './components/Welcome';
 import { FeedbackProvider, useFeedback } from './components/Feedback';
 import { History } from './components/History';
 import { AccessPending, Login, SetupMissing } from './components/Login';
@@ -100,6 +100,8 @@ function Shell({ profile, email }: { profile: Profile; email: string }) {
   const [open, setOpen] = useState<ShiftKey | null>(readSharedShift);
   const [profileOpen, setProfileOpen] = useState(false);
   const [inboxOpen, setInboxOpen] = useState(false);
+  // The welcome checklist: once for each user with a roster name (also reopened from the profile).
+  const [welcome, setWelcome] = useState(() => Boolean(profile.display_name) && !welcomeDone());
   // "Whose shifts?": the picker, then that person's upcoming shifts.
   // "Whose shifts?": open, and on whom (undefined: the people chosen last time).
   const [people, setPeople] = useState<{ initial?: string } | null>(null);
@@ -291,7 +293,6 @@ function Shell({ profile, email }: { profile: Profile; email: string }) {
       )}
 
       <main>
-        {!viewing && <PhoneTip />}
         {activeTab === 'calendar' && <Calendar />}
         {activeTab === 'board' && <Board />}
         {activeTab === 'mine' && <MyShifts />}
@@ -336,6 +337,10 @@ function Shell({ profile, email }: { profile: Profile; email: string }) {
       {profileOpen && (
         <ProfileSheet
           onClose={() => setProfileOpen(false)}
+          onWelcome={() => {
+            setProfileOpen(false);
+            setWelcome(true);
+          }}
           admin={
             profile.is_admin && !viewing
               ? {
@@ -361,6 +366,7 @@ function Shell({ profile, email }: { profile: Profile; email: string }) {
           onClose={() => setPeople(null)}
         />
       )}
+      {welcome && !viewing && <WelcomeSheet onClose={() => setWelcome(false)} />}
       {inboxOpen && <InboxSheet items={inbox.data ?? undefined} onClose={() => setInboxOpen(false)} />}
       {open && <ShiftSheet key={`${open.night}/${open.slot}`} target={open} onClose={() => setOpen(null)} />}
     </RosterContext.Provider>
