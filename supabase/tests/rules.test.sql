@@ -691,4 +691,19 @@ select test.eq((select count(*) from public.notifications where user_id = '00000
 select test.eq((select count(*) from public.notifications where user_id = '00000000-0000-0000-0000-00000000000b'
                 and title = 'משתמש חדש ממתין לאישור'), 0::bigint, 'admin who did not ask is not');
 
+-- A sync request nobody picked up does not block later ones, and the daily job closes it.
+reset role;
+update public.gcal_outbox set started_at = now(), done_at = now();
+insert into public.gcal_outbox (user_id, created_at)
+values ('00000000-0000-0000-0000-00000000000c', now() - interval '1 hour');
+select public._gcal_queue_name(:'c_name');
+select test.eq((select count(*) from public.gcal_outbox where started_at is null), 2::bigint,
+               'a stuck request does not block a new one');
+select public._gcal_queue_name(:'c_name');
+select test.eq((select count(*) from public.gcal_outbox where started_at is null), 2::bigint,
+               'a fresh one still does');
+select public.queue_gcal_all();
+select test.eq((select count(*) from public.gcal_outbox where error = 'stale: never picked up'), 1::bigint,
+               'the daily job closes the stuck one');
+
 \echo 'All rule tests passed.'

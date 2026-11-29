@@ -195,6 +195,9 @@ Second review (after the paid swaps, notifications, phones and act-as work):
 99. Admin notice choices (profile → ניהול): "a new user is waiting for approval", off by default. When on, every
     sign-up sends that admin a phone notification and a bell entry; tapping it opens the admin tab (?tab=admin).
     The sign-up e-mail to admins is unchanged. More admin notice types can be added to the same section.
+100. Fix: a calendar sync request never picked up (queued before the trigger existed) blocked all later ones
+    for that person. Only a request from the last 2 minutes now counts as waiting; unstarted ones older than
+    10 minutes are closed (once now, and by the daily job).
 68. Shift sheet, admin edit: "בלוח המקורי: X" when the current assignee differs, with "החזרה למקורי".
 69. The reminder time (20:00 in winter, 21:00 in summer, from the 18:00 UTC job) in the profile and the
     notifications offer; a toast when reminders are turned on or off.
@@ -290,6 +293,7 @@ Done in code, waiting for steps in Supabase. Order matters: database first, then
 - [x] (applied) **Simpler paid swaps (task 80)**: SQL Editor → run all of
       `supabase/migrations/20261214000000_simple_paid_swaps.sql`. Until then approving a paid swap still
       records a payment and sends "pay" / "received" notices, which the app no longer shows.
+- [ ] **Calendar queue fix (task 100)**: SQL Editor → run all of `supabase/migrations/20261222000000_gcal_queue_fix.sql`.
 - [x] (applied) **Admin notices (task 99)**: SQL Editor → run all of `supabase/migrations/20261221000000_admin_notify.sql`.
       Then profile → ניהול → tick "התראה כשמשתמש חדש מחכה לאישור".
 - [x] (applied) **Daily calendar sync (task 97)**: SQL Editor → run all of `supabase/migrations/20261220000000_gcal_daily.sql`.
