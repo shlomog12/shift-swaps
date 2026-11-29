@@ -36,10 +36,13 @@ export function Login() {
         <button className="primary big" onClick={signIn}>
           התחברות עם Google
         </button>
-        <p className="muted small">
-          בחלון של Google יופיע &quot;to continue to <span className="ltr-inline">{authHost}</span>&quot;. זו הכתובת של
-          השרת של האפליקציה, וזה תקין.
-        </p>
+        <div className="muted small auth-host-note">
+          <span>בחלון של Google יופיע:</span>
+          <span className="auth-host" dir="ltr">
+            to continue to {authHost}
+          </span>
+          <span>זו הכתובת של השרת של האפליקציה, וזה תקין.</span>
+        </div>
         <p className="muted small">כל פעולה נרשמת בהיסטוריה עם חשבון הגוגל שביצע אותה.</p>
         {error && <p className="error">{error}</p>}
         <p className="small">
