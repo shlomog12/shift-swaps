@@ -203,6 +203,10 @@ Second review (after the paid swaps, notifications, phones and act-as work):
 101. Profile as one line per part, each with its status ("מחובר ✓", "חסומות בדפדפן" in amber, the phone number,
     "מצב מנהל"…); tapping a line opens its details, one at a time. The calendar subscription moved under
     "advanced" inside "יומן גוגל"; sign out and privacy are a small line at the bottom.
+102. Privacy policy brought up to date: phone numbers and who sees them, phone notifications and the inbox,
+    the calendar link, Google Calendar (only the app's own "שמירות" calendar, the stored permission, how to
+    disconnect) with Google's Limited Use statement (needed for Google's verification), acting on behalf, history
+    privacy, WhatsApp. No e-mails are sent (the queue was never delivered), so Brevo and the e-mail part are gone.
 68. Shift sheet, admin edit: "בלוח המקורי: X" when the current assignee differs, with "החזרה למקורי".
 69. The reminder time (20:00 in winter, 21:00 in summer, from the 18:00 UTC job) in the profile and the
     notifications offer; a toast when reminders are turned on or off.
