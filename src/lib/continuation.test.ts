@@ -83,6 +83,16 @@ describe('rotationQueue', () => {
     expect(rotationQueue(source(), '2026-12-01', '2026-12-03')).toEqual(['רון', 'מיכל', 'אבי', 'דנה']);
   });
 
+  it('has everyone once, even someone who was on twice by mistake', () => {
+    const order = ['אבי', 'משה', 'דוד', 'יוסי', 'משה', 'חיים'];
+    const shifts = order.map((name, i) => shift(addDays('2026-12-01', Math.floor(i / 2)), ((i % 2) + 1) as 1 | 2, name));
+    expect(rotationQueue(shifts, '2026-12-01', '2026-12-03')).toEqual(['אבי', 'דוד', 'יוסי', 'משה', 'חיים']);
+    // The next cycle (five shifts): each of them exactly once.
+    const rows = generateRotation(shifts, { ...rot, from: '2026-12-01', to: '2026-12-03', start: '2026-12-04', end: '2026-12-06' });
+    const cycle = rows.flatMap((r) => [r.slot1, r.slot2]).slice(0, 5);
+    expect(cycle).toEqual(['אבי', 'דוד', 'יוסי', 'משה', 'חיים']);
+  });
+
   it('follows the original roster, not swaps', () => {
     const shifts = source().slice(0, 2);
     shifts[1] = shift('2026-12-01', 2, 'דנה', 'רון');
