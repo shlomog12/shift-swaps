@@ -1645,6 +1645,29 @@ button.icon {
   border-bottom: 1px solid var(--border);
 }
 
+/* Names on the roster: renaming or merging one, in its row. */
+.user-list li.names-editing .list-main {
+  flex: 1;
+}
+
+.names-edit {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  margin-top: 0.5rem;
+}
+
+.names-duplicates {
+  margin-bottom: 0.75rem;
+  padding: 0.25rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.names-duplicates .user-list li:last-child {
+  border-bottom: none;
+}
+
 .admin-tag {
   margin-inline-start: 0.4rem;
   background: var(--accent);

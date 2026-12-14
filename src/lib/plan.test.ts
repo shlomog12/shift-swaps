@@ -78,4 +78,14 @@ describe('reconstructing the original roster', () => {
     ];
     expect(plan(now, history)).toEqual({ '2026-12-01/1': 'דני כהן' });
   });
+
+  it('carries merged roster names into the original', () => {
+    const now = [shift('2026-12-01', 1, 'משה')];
+    const history = [
+      ev('2026-11-02T10:00:00Z', 'swap', '2026-12-01', 1, { from: 'משה כהן', to: 'אבי' }),
+      ev('2026-11-02T11:00:00Z', 'swap', '2026-12-01', 1, { from: 'אבי', to: 'משה' }),
+      ev('2026-11-03T10:00:00Z', 'admin_rename_name', null, null, { from: 'משה כהן', to: 'משה', merged: true, shifts_renamed: true }),
+    ];
+    expect(plan(now, history)).toEqual({ '2026-12-01/1': 'משה' });
+  });
 });

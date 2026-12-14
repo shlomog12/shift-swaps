@@ -714,4 +714,41 @@ select public.queue_gcal_all();
 select test.eq((select count(*) from public.gcal_outbox where error = 'stale: never picked up'), 1::bigint,
                'the daily job closes the stuck one');
 
+-- Renaming a roster name everywhere, also one nobody signed in with, and merging two names into one.
+reset role;
+insert into public.shifts (night, slot, assignee, planned_assignee) values
+  ((select f1 from test.d) + 400, 1, 'משה', 'משה'),
+  ((select f1 from test.d) + 400, 2, 'משה כהן', 'משה כהן'),
+  ((select f1 from test.d) + 401, 1, 'אהרן', 'משה כהן'),
+  ((select f1 from test.d) + 402, 1, 'שם שגוי', 'שם שגוי');
+set role authenticated;
+select test.as_user('00000000-0000-0000-0000-00000000000c');
+select test.expect_error('select public.admin_rename_name(''משה כהן'', ''משה'')', 'admin_only');
+select test.as_user('00000000-0000-0000-0000-00000000000a');
+select test.expect_error('select public.admin_rename_name(''משה כהן'', ''מ'')', 'invalid_name');
+select test.eq(public.admin_rename_name('משה כהן', 'משה'), 2, 'merge: shifts with the name, current or original');
+select test.eq((select count(*) from public.shifts where assignee = 'משה כהן' or planned_assignee = 'משה כהן'), 0::bigint,
+               'the merged name is gone');
+select test.eq((select planned_assignee from public.shifts where night = (select f1 from test.d) + 401 and slot = 1), 'משה',
+               'the original roster follows');
+select test.eq((select assignee from public.shifts where night = (select f1 from test.d) + 401 and slot = 1), 'אהרן',
+               'someone else on the shift now stays');
+select test.eq((select count(*) from public.roster_names() where name = 'משה כהן'), 0::bigint, 'off the roster names');
+select test.eq((select (details ->> 'merged')::boolean from public.audit_log where action = 'admin_rename_name'
+                order by id desc limit 1), true, 'recorded as a merge');
+select test.eq(public.admin_rename_name('שם שגוי', 'שם נכון'), 1, 'rename to a new name');
+select test.eq((select (details ->> 'merged')::boolean from public.audit_log where action = 'admin_rename_name'
+                order by id desc limit 1), false, 'recorded as a rename');
+select test.eq(public.admin_rename_name('שם נכון', 'שם נכון'), 0, 'the same name: nothing to do');
+-- A name with an account: the account follows. Two accounts cannot be merged.
+select display_name as c_name from public.profiles where id = '00000000-0000-0000-0000-00000000000c' \gset
+select display_name as b_name from public.profiles where id = '00000000-0000-0000-0000-00000000000b' \gset
+select test.expect_error(format('select public.admin_rename_name(%L, %L)', :'c_name', :'b_name'), 'both_registered');
+select public.admin_rename_name(:'c_name', 'שם חדש לסי');
+select test.eq((select display_name from public.profiles where id = '00000000-0000-0000-0000-00000000000c'), 'שם חדש לסי',
+               'the account is renamed too');
+select test.eq((select count(*) from public.shifts where lower(assignee) = lower(:'c_name')), 0::bigint,
+               'no shift keeps the old name');
+select public.admin_rename_name('שם חדש לסי', :'c_name');
+
 \echo 'All rule tests passed.'

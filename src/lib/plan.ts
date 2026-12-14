@@ -13,7 +13,8 @@ export interface PlanRow {
  * Rebuilds the original roster (what the admin planned) from the current roster and the history: walking
  * back from the newest action, it undoes every take, swap and accepted swap offer, until it reaches the
  * point where the admin set that shift (an import, building nights, deleting nights, or an admin edit that
- * was not marked as a one-off). Renames of people with their shifts carry through to the result.
+ * was not marked as a one-off). Renames of people with their shifts, and renames and merges of roster names,
+ * carry through to the result.
  * `history` may be in any order.
  */
 export function reconstructPlan(shifts: Shift[], history: AuditEntry[]): PlanRow[] {
@@ -72,6 +73,7 @@ export function reconstructPlan(shifts: Shift[], history: AuditEntry[]): PlanRow
         freezeRange(d.from, d.to);
         break;
       case 'admin_rename_user':
+      case 'admin_rename_name':
         if (d.shifts_renamed && str(d.from) && str(d.to)) renames.push({ from: String(d.from), to: String(d.to) });
         break;
     }

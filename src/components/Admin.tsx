@@ -13,6 +13,7 @@ import { AdminNamePicker } from './AdminNamePicker';
 import { DateField } from './DateField';
 import { MoreIcon } from './Icons';
 import { MoreMenu } from './MoreMenu';
+import { NamesPanel } from './NamesPanel';
 import { ContinuationPanel } from './ContinuationPanel';
 import { ExportPanel } from './ExportPanel';
 import { PlanPanel } from './PlanPanel';
@@ -63,6 +64,7 @@ export function Admin() {
           <>
             <PendingPanel />
             <UsersPanel />
+            <NamesPanel />
           </>
         )}
         {tab === 'reports' && (

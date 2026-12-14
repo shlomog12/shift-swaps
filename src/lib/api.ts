@@ -41,7 +41,11 @@ const ERROR_MESSAGES: Record<string, string> = {
   invalid_range: 'טווח התאריכים לא תקין (עד 400 ימים).',
   invalid_phone: 'מספר הטלפון לא תקין. אפשר לכתוב למשל 050-1234567.',
   user_not_found: 'המשתמש לא נמצא.',
+  both_registered:
+    'לשני השמות יש חשבון באפליקציה, ואי אפשר לאחד שני חשבונות. אפשר לנתק אחד מהם מהשם במשתמשים ומנהלים, ואז לאחד.',
   'Could not find the function public.admin_act_as': 'צריך קודם להריץ את המיגרציה של הכניסה בשם משתמש (act_as).',
+  'Could not find the function public.admin_rename_name':
+    'צריך קודם להריץ את המיגרציה של שינוי שמות (20261224000000_rename_name.sql) ב־SQL Editor של Supabase.',
   last_admin: 'אי אפשר להסיר את המנהל האחרון.',
 };
 
@@ -133,6 +137,8 @@ export const api = {
   adminActAsName: (name: string) => call<string>('admin_act_as_name', { p_name: name }),
   myActAsName: () => call<string | null>('my_act_as_name').catch(() => null),
   adminDeleteUser: (userId: string) => call('admin_delete_user', { p_user_id: userId }),
+  /** Renames a roster name everywhere; to a name already on the roster, merges the two. Returns the shifts moved. */
+  adminRenameName: (from: string, to: string) => call<number>('admin_rename_name', { p_from: from, p_to: to }),
   setMyPhone: (phone: string) => call<string | null>('set_my_phone', { p_phone: phone }),
   myPhone: () => call<string | null>('my_phone'),
   /** Roster names with a phone (approved members only); empty before the member-phones migration. */

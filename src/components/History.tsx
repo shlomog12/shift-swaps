@@ -90,6 +90,8 @@ function describe(e: AuditEntry): string {
       return `ניתוק משתמש מהשם: ${text(d.from, '—')} (${text(d.user)})`;
     case 'admin_rename_user':
       return `שינוי שם משתמש: ${text(d.from, '—')} ← ${text(d.to, '—')}`;
+    case 'admin_rename_name':
+      return `${d.merged ? 'איחוד שמות' : 'שינוי שם'}: ${text(d.from, '—')} ← ${text(d.to, '—')} (${text(d.shifts)} משמרות)`;
     default:
       return e.action;
   }
