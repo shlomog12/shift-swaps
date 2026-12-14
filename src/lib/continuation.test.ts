@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { addMonths, defaultContinuationRange, generateContinuation, generateRotation, rotationQueue } from './continuation';
+import {
+  addMonths,
+  defaultContinuationRange,
+  generateContinuation,
+  generateRotation,
+  nightsForCycles,
+  rotationLine,
+  rotationQueue,
+} from './continuation';
 import { addDays } from './dates';
 import type { Shift } from './types';
 
@@ -167,6 +175,28 @@ describe('rotation', () => {
 
   it('is empty with nobody in the source', () => {
     expect(generateRotation([], rot)).toEqual([]);
+  });
+});
+
+describe('cycles', () => {
+  it('counts the nights for whole rounds', () => {
+    expect(nightsForCycles(50, 1)).toBe(25);
+    expect(nightsForCycles(50, 3)).toBe(75);
+    expect(nightsForCycles(5, 1)).toBe(3); // the sixth shift opens the next round
+    expect(nightsForCycles(5, 2)).toBe(5);
+    expect(nightsForCycles(0, 3)).toBe(0);
+  });
+
+  it('three rounds of 50: everyone exactly three times', () => {
+    const shifts = turns(fifty, '2026-12-01', 30);
+    const end = addDays('2026-12-31', nightsForCycles(50, 3) - 1);
+    const now = tally(generateRotation(shifts, { ...rot, end }));
+    expect(fifty.every((p) => now.get(p) === 3)).toBe(true);
+  });
+
+  it('counts the people after leavers and joiners', () => {
+    const line = rotationLine(['אבי', 'משה', 'דוד'], [{ kind: 'remove', name: 'משה' }, { kind: 'remove', name: '' }], ['אהרן', '']);
+    expect(line).toEqual(['אבי', 'דוד', 'אהרן']);
   });
 });
 

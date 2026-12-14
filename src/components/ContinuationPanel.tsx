@@ -7,6 +7,8 @@ import {
   defaultContinuationRange,
   generateContinuation,
   generateRotation,
+  nightsForCycles,
+  rotationLine,
   rotationQueue,
   type ContinuationMode,
   type PeopleChange,
@@ -43,12 +45,16 @@ interface Draft {
 }
 
 type Show = 'all' | 'attention' | 'changed';
+type LengthBy = 'cycles' | 'months';
 
 /** Everything the admin set up and edited, kept in this browser until the roster is created or discarded. */
 interface Saved {
   savedAt: string;
   start: string;
   months: number;
+  /** A rotation's length: whole rounds, or months. Missing in older drafts: months. */
+  lengthBy?: LengthBy;
+  cycles?: number;
   /** Missing in drafts saved before the rotation existed: those were copies. */
   mode?: ContinuationMode;
   /** First night of a source chosen by hand; empty: the nights right before the start. */
@@ -61,6 +67,8 @@ interface Saved {
 
 const SAVED_KEY = 'continuation-draft-v2';
 const MONTH_CHOICES = [1, 2, 3];
+const CYCLE_CHOICES = [1, 2, 3, 4, 5, 6];
+const DEFAULT_CYCLES = 3;
 
 function readSaved(): Saved | null {
   localStorage.removeItem('continuation-draft'); // the earlier format (source dates instead of months)
@@ -90,6 +98,9 @@ export function ContinuationPanel() {
   const [customFrom, setCustomFrom] = useState(restored?.customFrom ?? '');
   const [mode, setMode] = useState<ContinuationMode>(restored ? (restored.mode ?? 'copy') : 'rotation');
   const rotation = mode === 'rotation';
+  const [lengthBy, setLengthBy] = useState<LengthBy>(restored ? (restored.lengthBy ?? 'months') : 'cycles');
+  const [cycles, setCycles] = useState(restored?.cycles ?? DEFAULT_CYCLES);
+  const byCycles = rotation && lengthBy === 'cycles';
   const [swapSlots, setSwapSlots] = useState(restored?.swapSlots ?? false);
   const [changes, setChanges] = useState<PeopleChange[]>(restored?.changes ?? []);
   const [joiners, setJoiners] = useState<string[]>(restored?.joiners ?? []);
@@ -128,6 +139,8 @@ export function ContinuationPanel() {
       savedAt: new Date().toISOString(),
       start,
       months,
+      lengthBy,
+      cycles,
       mode,
       customFrom,
       swapSlots,
@@ -136,7 +149,7 @@ export function ContinuationPanel() {
       draft: draft && { rows: draft.rows, left: [...draft.left] },
     };
     localStorage.setItem(SAVED_KEY, JSON.stringify(saved));
-  }, [start, months, mode, customFrom, swapSlots, changes, joiners, draft, touched, restoring]);
+  }, [start, months, lengthBy, cycles, mode, customFrom, swapSlots, changes, joiners, draft, touched, restoring]);
 
   function startOver() {
     localStorage.removeItem(SAVED_KEY);
@@ -152,6 +165,8 @@ export function ContinuationPanel() {
   function applyDefaults() {
     setStart(defaults?.start ?? '');
     setMonths(DEFAULT_MONTHS);
+    setLengthBy('cycles');
+    setCycles(DEFAULT_CYCLES);
     setCustomFrom('');
     setDraft(null);
   }
@@ -161,23 +176,38 @@ export function ContinuationPanel() {
   }, [defaults, start]);
 
   const effectiveStart = start;
-  const end = start ? addDays(addMonths(start, months), -1) : '';
+  // A rotation learns the line of turns from the ROTATION_LOOKBACK nights right before the new roster, so that
+  // everyone in a long cycle is seen; the people in it (after leavers and joiners) set how long a round is.
+  const queue = useMemo(
+    () => (rotation && start ? rotationQueue(all.data ?? [], addDays(start, -ROTATION_LOOKBACK), addDays(start, -1)) : []),
+    [rotation, all.data, start],
+  );
+  const line = useMemo(() => rotationLine(queue, changes, joiners), [queue, changes, joiners]);
+  const end = !start
+    ? ''
+    : byCycles
+      ? line.length > 0
+        ? addDays(start, nightsForCycles(line.length, cycles) - 1)
+        : ''
+      : addDays(addMonths(start, months), -1);
   const length = start && end ? daysBetween(start, end) + 1 : 0;
-  // The source. Copy: as many nights as the new roster, right before it (or from the chosen night). Rotation:
-  // the nights right before it, at least ROTATION_LOOKBACK, so that everyone in a long cycle is seen.
-  const lookback = rotation ? Math.max(length, ROTATION_LOOKBACK) : length;
-  const from = (!rotation && customFrom) || (start && length > 0 ? addDays(start, -lookback) : '');
-  const to = from && length > 0 ? addDays(from, lookback - 1) : '';
+  // The source. Copy: as many nights as the new roster, right before it (or from the chosen night).
+  const from = rotation
+    ? start && addDays(start, -ROTATION_LOOKBACK)
+    : customFrom || (start && length > 0 ? addDays(start, -length) : '');
+  const to = rotation ? start && addDays(start, -1) : from && length > 0 ? addDays(from, length - 1) : '';
   const sourceShifts = useMemo(
     () => (all.data ?? []).filter((s) => from && to && s.night >= from && s.night <= to),
     [all.data, from, to],
   );
-  const queue = useMemo(() => (rotation && from && to ? rotationQueue(all.data ?? [], from, to) : []), [rotation, all.data, from, to]);
   // What the new roster is compared with: the copied nights, or in a rotation the same number of nights before it.
-  const compareFrom = rotation ? (start && length > 0 ? addDays(start, -length) : '') : from;
+  const compareFrom = start && length > 0 ? addDays(start, -length) : '';
   const compareShifts = useMemo(
-    () => (rotation ? sourceShifts.filter((s) => compareFrom && s.night >= compareFrom) : sourceShifts),
-    [rotation, sourceShifts, compareFrom],
+    () =>
+      rotation
+        ? (all.data ?? []).filter((s) => compareFrom && s.night >= compareFrom && s.night < start)
+        : sourceShifts,
+    [rotation, all.data, sourceShifts, compareFrom, start],
   );
   const sourceNames = useMemo(
     () => [...counts(sourceShifts.map(planned)).keys()].sort((a, b) => a.localeCompare(b, 'he')),
@@ -355,41 +385,78 @@ export function ContinuationPanel() {
         <>
           <h3>הלוח החדש</h3>
           <div className="row wrap">
-            <DateField label="מתחיל ב־" value={start} onChange={changed(setStart)} />
             <div className="field-group">
-              <span className="field-label">לכמה זמן</span>
-              <div className="segmented" role="group" aria-label="לכמה זמן">
-                {MONTH_CHOICES.map((m) => (
-                  <button key={m} className={months === m ? 'selected' : undefined} onClick={() => changed(setMonths)(m)}>
-                    {m === 1 ? 'חודש' : m === 2 ? 'חודשיים' : `${m} חודשים`}
-                  </button>
-                ))}
+              <span className="field-label">איך לבנות</span>
+              <div className="segmented" role="group" aria-label="איך לבנות">
+                <button className={rotation ? 'selected' : undefined} onClick={() => changed(setMode)('rotation')}>
+                  סבב
+                </button>
+                <button className={!rotation ? 'selected' : undefined} onClick={() => changed(setMode)('copy')}>
+                  העתקת התקופה הקודמת
+                </button>
               </div>
+          </div>
+          </div>
+          <div className="row wrap">
+            <DateField label="מתחיל ב־" value={start} onChange={changed(setStart)} />
+            {rotation && (
+              <div className="field-group">
+                <span className="field-label">אורך לפי</span>
+                <div className="segmented" role="group" aria-label="אורך לפי">
+                  <button className={byCycles ? 'selected' : undefined} onClick={() => changed(setLengthBy)('cycles')}>
+                    סבבים
+                  </button>
+                  <button className={!byCycles ? 'selected' : undefined} onClick={() => changed(setLengthBy)('months')}>
+                    חודשים
+                  </button>
+                </div>
+              </div>
+            )}
+            <div className="field-group">
+              <span className="field-label">{byCycles ? 'כמה סבבים' : 'לכמה זמן'}</span>
+              {byCycles ? (
+                <div className="segmented" role="group" aria-label="כמה סבבים">
+                  {CYCLE_CHOICES.map((c) => (
+                    <button key={c} className={cycles === c ? 'selected' : undefined} onClick={() => changed(setCycles)(c)}>
+                      {c === 1 ? 'סבב אחד' : c}
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <div className="segmented" role="group" aria-label="לכמה זמן">
+                  {MONTH_CHOICES.map((m) => (
+                    <button key={m} className={months === m ? 'selected' : undefined} onClick={() => changed(setMonths)(m)}>
+                      {m === 1 ? 'חודש' : m === 2 ? 'חודשיים' : `${m} חודשים`}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
+          {byCycles && start && line.length === 0 && (
+            <p className="warning-note small">אין אף אחד בסבב: אין משמרות בלוח המקורי ב־{ROTATION_LOOKBACK} הלילות שלפני הלוח החדש.</p>
+          )}
           {end && (
             <p className="small">
+              {byCycles && (
+                <>
+                  {cycles === 1 ? 'סבב אחד' : `${cycles} סבבים`} של {line.length} אנשים (כל אחד {cycles === 1 ? 'פעם אחת' : `${cycles} פעמים`}
+                  ):{' '}
+                </>
+              )}
               <strong>
                 {formatLongDate(start)} עד {formatLongDate(end)}
               </strong>{' '}
               <span className="nowrap">({length} לילות)</span>.
+              {byCycles && (line.length * cycles) % 2 === 1 && (
+                <span className="muted"> המשמרת השנייה בלילה האחרון פותחת את הסבב הבא.</span>
+              )}
             </p>
           )}
-          <div className="field-group">
-            <span className="field-label">איך לבנות</span>
-            <div className="segmented" role="group" aria-label="איך לבנות">
-              <button className={rotation ? 'selected' : undefined} onClick={() => changed(setMode)('rotation')}>
-                סבב
-              </button>
-              <button className={!rotation ? 'selected' : undefined} onClick={() => changed(setMode)('copy')}>
-                העתקת התקופה הקודמת
-              </button>
-            </div>
-          </div>
           {from && to && rotation && (
             <p className="muted small">
               כולם בתור, והתור ממשיך מהמקום שבו נעצר בלוח המקורי ({formatDateRange(from, to, true)}
-              {queue.length > 0 ? `, ${queue.length} אנשים בסבב` : ''}): מי ששמר הכי מזמן ראשון, ומי ששמר לאחרונה
+              {line.length > 0 ? `, ${line.length} אנשים בסבב` : ''}): מי ששמר הכי מזמן ראשון, ומי ששמר לאחרונה
               מחכה הכי הרבה. כך מי שקיבל משמרת נוספת בתקופה הקודמת לא יקבל שוב, וכל אחד מקבל אותו מספר משמרות,
               פלוס־מינוס אחת.
             </p>
@@ -499,7 +566,7 @@ export function ContinuationPanel() {
                 <span className="small">הצטרפות:</span>
                 <RosterNameField
                   value={name}
-                  onChange={(v) => setJoiners(joiners.map((x, j) => (j === i ? v : x)))}
+                  onChange={(v) => (rotation ? changed(setJoiners) : setJoiners)(joiners.map((x, j) => (j === i ? v : x)))}
                   roster={roster}
                   listId="continuation-names"
                   placeholder="שם"
@@ -517,7 +584,7 @@ export function ContinuationPanel() {
                 <button
                   className="icon small-icon"
                   aria-label="הסרת השינוי"
-                  onClick={() => setJoiners(joiners.filter((_, j) => j !== i))}
+                  onClick={() => (rotation ? changed(setJoiners) : setJoiners)(joiners.filter((_, j) => j !== i))}
                 >
                   ✕
                 </button>

@@ -41,8 +41,20 @@ export interface RotationOptions {
   joiners: string[];
 }
 
-/** Nights the rotation looks back at least, so a long cycle (many people) is seen whole. */
+/** Nights the rotation looks back to learn the line of turns, so a long cycle (many people) is seen whole. */
 export const ROTATION_LOOKBACK = 90;
+
+/** Shifts in a night. */
+const SHIFTS_PER_NIGHT = 2;
+
+/**
+ * Nights for `cycles` full rounds of `people` (everyone on `cycles` times). With an odd number of people a
+ * round ends halfway through a night: the last night is filled too, by the first ones of the next round.
+ */
+export function nightsForCycles(people: number, cycles: number): number {
+  if (people <= 0 || cycles <= 0) return 0;
+  return Math.ceil((people * cycles) / SHIFTS_PER_NIGHT);
+}
 
 const same = (a: string | null, b: string | null) => Boolean(a && b && a.toLowerCase() === b.toLowerCase());
 const plannedName = (s: Shift) => ('planned_assignee' in s ? (s.planned_assignee ?? null) : s.assignee);
@@ -71,22 +83,7 @@ export function rotationQueue(shifts: Shift[], from: string, to: string): string
  * back. So everyone gets the same number of shifts, give or take one, and over the rosters it evens out.
  */
 export function generateRotation(shifts: Shift[], opts: RotationOptions): ImportRow[] {
-  let queue = rotationQueue(shifts, opts.from, opts.to);
-  for (const change of opts.changes) {
-    if (change.kind === 'replace') {
-      const to = change.to.trim();
-      if (!to) continue;
-      // Someone already in line taking over: they keep their own turn, the leaver's is gone.
-      queue = queue.some((n) => same(n, to))
-        ? queue.filter((n) => !same(n, change.from))
-        : queue.map((n) => (same(n, change.from) ? to : n));
-    } else {
-      queue = queue.filter((n) => !same(n, change.name));
-    }
-  }
-  for (const joiner of opts.joiners.map((j) => j.trim())) {
-    if (joiner && !queue.some((n) => same(n, joiner))) queue.push(joiner);
-  }
+  const queue = rotationLine(rotationQueue(shifts, opts.from, opts.to), opts.changes, opts.joiners);
   if (queue.length === 0 || opts.end < opts.start) return [];
 
   let at = 0;
@@ -99,6 +96,30 @@ export function generateRotation(shifts: Shift[], opts: RotationOptions): Import
     rows.push(opts.swapSlots ? { night, slot1: second, slot2: first } : { night, slot1: first, slot2: second });
   }
   return rows;
+}
+
+/**
+ * The line of turns with the changes in people: a replacement takes the leaver's place in line, a leaver is
+ * out, a joiner joins at the end. Changes not filled in yet (an empty name) are skipped.
+ */
+export function rotationLine(line: string[], changes: PeopleChange[], joiners: string[]): string[] {
+  let queue = [...line];
+  for (const change of changes) {
+    if (change.kind === 'replace') {
+      const to = change.to.trim();
+      if (!to) continue;
+      // Someone already in line taking over: they keep their own turn, the leaver's is gone.
+      queue = queue.some((n) => same(n, to))
+        ? queue.filter((n) => !same(n, change.from))
+        : queue.map((n) => (same(n, change.from) ? to : n));
+    } else {
+      queue = queue.filter((n) => !same(n, change.name));
+    }
+  }
+  for (const joiner of joiners.map((j) => j.trim())) {
+    if (joiner && !queue.some((n) => same(n, joiner))) queue.push(joiner);
+  }
+  return queue;
 }
 
 /**
