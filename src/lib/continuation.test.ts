@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addMonths, defaultContinuationRange, generateContinuation } from './continuation';
+import { addMonths, defaultContinuationRange, generateContinuation, generateRotation, rotationQueue } from './continuation';
 import { addDays } from './dates';
 import type { Shift } from './types';
 
@@ -53,6 +53,110 @@ describe('next roster', () => {
     expect(count(rows, 'רון')).toBe(0);
     expect(rows.filter((r) => r.slot1 === null || r.slot2 === null)).toHaveLength(5);
     expect(count(rows, 'אבי')).toBe(5); // nobody else gets them automatically
+  });
+});
+
+/** `people` taking turns, two a night, for `nights` nights from `start`, in the original roster. */
+function turns(people: string[], start: string, nights: number, offset = 0): Shift[] {
+  const out: Shift[] = [];
+  for (let i = 0; i < nights; i++) {
+    const night = addDays(start, i);
+    out.push(
+      shift(night, 1, people[(offset + i * 2) % people.length]),
+      shift(night, 2, people[(offset + i * 2 + 1) % people.length]),
+    );
+  }
+  return out;
+}
+
+const fifty = Array.from({ length: 50 }, (_, i) => `p${i + 1}`);
+const tally = (rows: ReturnType<typeof generateContinuation>) => {
+  const out = new Map<string, number>();
+  for (const r of rows) for (const n of [r.slot1, r.slot2]) if (n) out.set(n, (out.get(n) ?? 0) + 1);
+  return out;
+};
+const rot = { from: '2026-12-01', to: '2026-12-30', start: '2026-12-31', end: '2027-01-29', swapSlots: false, changes: [], joiners: [] };
+
+describe('rotationQueue', () => {
+  it('puts first whoever served longest ago', () => {
+    // 4 people, 3 nights: אבי דנה | רון מיכל | אבי דנה. Next: רון, מיכל, אבי, דנה.
+    expect(rotationQueue(source(), '2026-12-01', '2026-12-03')).toEqual(['רון', 'מיכל', 'אבי', 'דנה']);
+  });
+
+  it('follows the original roster, not swaps', () => {
+    const shifts = source().slice(0, 2);
+    shifts[1] = shift('2026-12-01', 2, 'דנה', 'רון');
+    expect(rotationQueue(shifts, '2026-12-01', '2026-12-01')).toEqual(['אבי', 'דנה']);
+  });
+});
+
+describe('rotation', () => {
+  it('carries the turns on, so those with two shifts last month are not the same ones again', () => {
+    // 50 people, 30 nights = 60 shifts: p1–p10 had two. A plain copy would give them two again.
+    const shifts = turns(fifty, '2026-12-01', 30);
+    const last = tally(shifts.map((s) => ({ night: s.night, slot1: s.assignee, slot2: null })));
+    expect(last.get('p1')).toBe(2);
+    expect(last.get('p11')).toBe(1);
+
+    const rows = generateRotation(shifts, rot);
+    expect(rows).toHaveLength(30);
+    // The line goes on from p11: the continuation of the same rotation.
+    expect(rows[0]).toEqual({ night: '2026-12-31', slot1: 'p11', slot2: 'p12' });
+    expect(rows).toEqual(turns(fifty, '2026-12-31', 30, 10).reduce<ReturnType<typeof generateContinuation>>((out, s) => {
+      if (s.slot === 1) out.push({ night: s.night, slot1: s.assignee, slot2: null });
+      else out[out.length - 1].slot2 = s.assignee;
+      return out;
+    }, []));
+    const now = tally(rows);
+    expect(now.get('p1')).toBe(1);
+    expect(now.get('p11')).toBe(2);
+    // Over the two months (120 shifts, 50 people) everyone has two or three, and nobody has two months of two.
+    const totals = fifty.map((p) => (last.get(p) ?? 0) + (now.get(p) ?? 0));
+    expect(Math.min(...totals)).toBe(2);
+    expect(Math.max(...totals)).toBe(3);
+    expect(fifty.filter((p) => last.get(p) === 2 && now.get(p) === 2)).toEqual([]);
+
+    // The plain copy repeats last month as it was.
+    const copied = tally(generateContinuation(shifts, { from: rot.from, to: rot.to, start: rot.start, swapSlots: false, changes: [] }));
+    expect(copied.get('p1')).toBe(2);
+  });
+
+  it('a leaver is out of the line and the others cover, with nothing left open', () => {
+    const rows = generateRotation(source(), { ...rot, from: '2026-12-01', to: '2026-12-10', start: '2026-12-11', end: '2026-12-19', changes: [{ kind: 'remove', name: 'רון' }] });
+    expect(count(rows, 'רון')).toBe(0);
+    expect(rows.every((r) => r.slot1 && r.slot2)).toBe(true);
+    expect([count(rows, 'אבי'), count(rows, 'דנה'), count(rows, 'מיכל')]).toEqual([6, 6, 6]);
+  });
+
+  it('a replacement takes the leaver\'s turn; a joiner joins at the end of the line', () => {
+    const opts = { ...rot, from: '2026-12-01', to: '2026-12-10', start: '2026-12-11', end: '2026-12-15' };
+    const replaced = generateRotation(source(), { ...opts, changes: [{ kind: 'replace', from: 'אבי', to: 'שירה' }] });
+    expect(replaced[0]).toEqual({ night: '2026-12-11', slot1: 'שירה', slot2: 'דנה' });
+    expect(count(replaced, 'אבי')).toBe(0);
+
+    const joined = generateRotation(source(), { ...opts, joiners: ['שירה'] });
+    expect(joined.slice(0, 3)).toEqual([
+      { night: '2026-12-11', slot1: 'אבי', slot2: 'דנה' },
+      { night: '2026-12-12', slot1: 'רון', slot2: 'מיכל' },
+      { night: '2026-12-13', slot1: 'שירה', slot2: 'אבי' },
+    ]);
+  });
+
+  it('swaps the first and second shifts', () => {
+    const rows = generateRotation(source(), { ...rot, from: '2026-12-01', to: '2026-12-10', start: '2026-12-11', end: '2026-12-11', swapSlots: true });
+    expect(rows).toEqual([{ night: '2026-12-11', slot1: 'דנה', slot2: 'אבי' }]);
+  });
+
+  it('never puts one person on both shifts of a night', () => {
+    const rows = generateRotation([shift('2026-12-01', 1, 'אבי')], { ...rot, from: '2026-12-01', to: '2026-12-01', start: '2026-12-02', end: '2026-12-03' });
+    expect(rows).toEqual([
+      { night: '2026-12-02', slot1: 'אבי', slot2: null },
+      { night: '2026-12-03', slot1: 'אבי', slot2: null },
+    ]);
+  });
+
+  it('is empty with nobody in the source', () => {
+    expect(generateRotation([], rot)).toEqual([]);
   });
 });
 

@@ -11,6 +11,12 @@ export type PeopleChange =
   | { kind: 'replace'; from: string; to: string } // X's shifts go to Y
   | { kind: 'remove'; name: string }; // X left: their shifts become open
 
+/**
+ * How the next roster is built. `rotation`: everyone takes turns, carrying on from where the turns stopped, so
+ * whoever served most recently waits longest. `copy`: the source nights are copied as they are, moved forward.
+ */
+export type ContinuationMode = 'rotation' | 'copy';
+
 export interface ContinuationOptions {
   /** The source: the original roster in this range. */
   from: string;
@@ -22,7 +28,78 @@ export interface ContinuationOptions {
   changes: PeopleChange[];
 }
 
+export interface RotationOptions {
+  /** The source the order of turns is learned from: the original roster in this range. */
+  from: string;
+  to: string;
+  /** First and last night of the new roster. */
+  start: string;
+  end: string;
+  swapSlots: boolean;
+  changes: PeopleChange[];
+  /** New people: they join at the end of the line. */
+  joiners: string[];
+}
+
+/** Nights the rotation looks back at least, so a long cycle (many people) is seen whole. */
+export const ROTATION_LOOKBACK = 90;
+
 const same = (a: string | null, b: string | null) => Boolean(a && b && a.toLowerCase() === b.toLowerCase());
+const plannedName = (s: Shift) => ('planned_assignee' in s ? (s.planned_assignee ?? null) : s.assignee);
+
+/**
+ * The line of turns at the end of [from, to] in the original roster: everyone who served in it, the one whose
+ * last shift is longest ago first. In a regular rotation this is exactly who comes next, and after that.
+ */
+export function rotationQueue(shifts: Shift[], from: string, to: string): string[] {
+  const last = new Map<string, { name: string; at: string }>();
+  for (const s of shifts) {
+    const name = plannedName(s)?.trim();
+    if (!name || s.night < from || s.night > to) continue;
+    const at = `${s.night}/${s.slot}`;
+    const key = name.toLowerCase();
+    const seen = last.get(key);
+    if (!seen || at > seen.at) last.set(key, { name, at });
+  }
+  return [...last.values()].sort((a, b) => a.at.localeCompare(b.at)).map((p) => p.name);
+}
+
+/**
+ * The next roster as a true rotation: the line of turns from the source (see rotationQueue) with the changes
+ * in people applied (a replacement takes the leaver's place in line, a leaver is out, a joiner joins at the
+ * end), then every shift from `start` to `end` goes to the one at the front of the line, who moves to the
+ * back. So everyone gets the same number of shifts, give or take one, and over the rosters it evens out.
+ */
+export function generateRotation(shifts: Shift[], opts: RotationOptions): ImportRow[] {
+  let queue = rotationQueue(shifts, opts.from, opts.to);
+  for (const change of opts.changes) {
+    if (change.kind === 'replace') {
+      const to = change.to.trim();
+      if (!to) continue;
+      // Someone already in line taking over: they keep their own turn, the leaver's is gone.
+      queue = queue.some((n) => same(n, to))
+        ? queue.filter((n) => !same(n, change.from))
+        : queue.map((n) => (same(n, change.from) ? to : n));
+    } else {
+      queue = queue.filter((n) => !same(n, change.name));
+    }
+  }
+  for (const joiner of opts.joiners.map((j) => j.trim())) {
+    if (joiner && !queue.some((n) => same(n, joiner))) queue.push(joiner);
+  }
+  if (queue.length === 0 || opts.end < opts.start) return [];
+
+  let at = 0;
+  const next = () => queue[at++ % queue.length];
+  const rows: ImportRow[] = [];
+  for (let night = opts.start; night <= opts.end; night = addDays(night, 1)) {
+    const first = next();
+    // One person alone cannot take both shifts of a night.
+    const second = queue.length > 1 ? next() : null;
+    rows.push(opts.swapSlots ? { night, slot1: second, slot2: first } : { night, slot1: first, slot2: second });
+  }
+  return rows;
+}
 
 /**
  * The next roster, built from the original roster of [from, to]: every night moved by the same number of
@@ -31,7 +108,7 @@ const same = (a: string | null, b: string | null) => Boolean(a && b && a.toLower
  */
 export function generateContinuation(shifts: Shift[], opts: ContinuationOptions): ImportRow[] {
   const offset = daysBetween(opts.from, opts.start);
-  const planned = (s: Shift) => ('planned_assignee' in s ? (s.planned_assignee ?? null) : s.assignee);
+  const planned = plannedName;
   const nights = new Map<string, ImportRow>();
   for (const s of shifts) {
     if (s.night < opts.from || s.night > opts.to) continue;

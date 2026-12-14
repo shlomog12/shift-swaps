@@ -1,6 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../lib/api';
-import { DEFAULT_MONTHS, addMonths, defaultContinuationRange, generateContinuation, type PeopleChange } from '../lib/continuation';
+import {
+  DEFAULT_MONTHS,
+  ROTATION_LOOKBACK,
+  addMonths,
+  defaultContinuationRange,
+  generateContinuation,
+  generateRotation,
+  rotationQueue,
+  type ContinuationMode,
+  type PeopleChange,
+} from '../lib/continuation';
 import { SLOT_HOURS, addDays, daysBetween, formatDate, formatDateRange, formatLongDate, israelToday, nightLabel } from '../lib/dates';
 import { useAction, useQuery } from '../lib/hooks';
 import type { ImportRow } from '../lib/importSheet';
@@ -39,6 +49,8 @@ interface Saved {
   savedAt: string;
   start: string;
   months: number;
+  /** Missing in drafts saved before the rotation existed: those were copies. */
+  mode?: ContinuationMode;
   /** First night of a source chosen by hand; empty: the nights right before the start. */
   customFrom: string;
   swapSlots: boolean;
@@ -76,6 +88,8 @@ export function ContinuationPanel() {
   const [start, setStart] = useState(restored?.start ?? '');
   const [months, setMonths] = useState(restored?.months ?? DEFAULT_MONTHS);
   const [customFrom, setCustomFrom] = useState(restored?.customFrom ?? '');
+  const [mode, setMode] = useState<ContinuationMode>(restored ? (restored.mode ?? 'copy') : 'rotation');
+  const rotation = mode === 'rotation';
   const [swapSlots, setSwapSlots] = useState(restored?.swapSlots ?? false);
   const [changes, setChanges] = useState<PeopleChange[]>(restored?.changes ?? []);
   const [joiners, setJoiners] = useState<string[]>(restored?.joiners ?? []);
@@ -114,6 +128,7 @@ export function ContinuationPanel() {
       savedAt: new Date().toISOString(),
       start,
       months,
+      mode,
       customFrom,
       swapSlots,
       changes,
@@ -121,7 +136,7 @@ export function ContinuationPanel() {
       draft: draft && { rows: draft.rows, left: [...draft.left] },
     };
     localStorage.setItem(SAVED_KEY, JSON.stringify(saved));
-  }, [start, months, customFrom, swapSlots, changes, joiners, draft, touched, restoring]);
+  }, [start, months, mode, customFrom, swapSlots, changes, joiners, draft, touched, restoring]);
 
   function startOver() {
     localStorage.removeItem(SAVED_KEY);
@@ -148,12 +163,21 @@ export function ContinuationPanel() {
   const effectiveStart = start;
   const end = start ? addDays(addMonths(start, months), -1) : '';
   const length = start && end ? daysBetween(start, end) + 1 : 0;
-  // The source: as many nights as the new roster, right before it (or from the chosen night).
-  const from = customFrom || (start ? addDays(start, -length) : '');
-  const to = from && length > 0 ? addDays(from, length - 1) : '';
+  // The source. Copy: as many nights as the new roster, right before it (or from the chosen night). Rotation:
+  // the nights right before it, at least ROTATION_LOOKBACK, so that everyone in a long cycle is seen.
+  const lookback = rotation ? Math.max(length, ROTATION_LOOKBACK) : length;
+  const from = (!rotation && customFrom) || (start && length > 0 ? addDays(start, -lookback) : '');
+  const to = from && length > 0 ? addDays(from, lookback - 1) : '';
   const sourceShifts = useMemo(
     () => (all.data ?? []).filter((s) => from && to && s.night >= from && s.night <= to),
     [all.data, from, to],
+  );
+  const queue = useMemo(() => (rotation && from && to ? rotationQueue(all.data ?? [], from, to) : []), [rotation, all.data, from, to]);
+  // What the new roster is compared with: the copied nights, or in a rotation the same number of nights before it.
+  const compareFrom = rotation ? (start && length > 0 ? addDays(start, -length) : '') : from;
+  const compareShifts = useMemo(
+    () => (rotation ? sourceShifts.filter((s) => compareFrom && s.night >= compareFrom) : sourceShifts),
+    [rotation, sourceShifts, compareFrom],
   );
   const sourceNames = useMemo(
     () => [...counts(sourceShifts.map(planned)).keys()].sort((a, b) => a.localeCompare(b, 'he')),
@@ -186,13 +210,16 @@ export function ContinuationPanel() {
     }
     const clean = changes.map((c) => (c.kind === 'replace' ? { ...c, to: c.to.trim() } : c));
     const opts = { from, to, start: effectiveStart, swapSlots };
-    const rows = generateContinuation(all.data ?? [], { ...opts, changes: clean });
+    const rows = rotation
+      ? generateRotation(all.data ?? [], { ...opts, end, changes: clean, joiners })
+      : generateContinuation(all.data ?? [], { ...opts, changes: clean });
     if (rows.length === 0) {
-      setError('אין משמרות בטווח שנבחר.');
+      setError(rotation ? 'אין אף אחד בסבב: אין משמרות בתקופה שלפני הלוח החדש.' : 'אין משמרות בטווח שנבחר.');
       return;
     }
-    // Which emptied cells belonged to a leaver, to mark them until the admin fills them.
-    const kept = generateContinuation(all.data ?? [], { ...opts, changes: clean.filter((c) => c.kind === 'replace') });
+    // Copy: which emptied cells belonged to a leaver, to mark them until the admin fills them. In a rotation
+    // the others cover a leaver's turns, so nothing is left open.
+    const kept = rotation ? [] : generateContinuation(all.data ?? [], { ...opts, changes: clean.filter((c) => c.kind === 'replace') });
     const leavers = new Set(clean.filter((c) => c.kind === 'remove').map((c) => c.name.toLowerCase()));
     const left = new Map<string, string>();
     kept.forEach((r, i) => {
@@ -273,7 +300,7 @@ export function ContinuationPanel() {
     );
   }
 
-  const before = useMemo(() => counts(sourceShifts.map(planned)), [sourceShifts]);
+  const before = useMemo(() => counts(compareShifts.map(planned)), [compareShifts]);
   const after = useMemo(() => (draft ? counts(draft.rows.flatMap((r) => [r.slot1, r.slot2])) : null), [draft]);
   const people = after
     ? [...new Set([...before.keys(), ...after.keys(), ...joiners.filter(Boolean)])].sort(
@@ -310,8 +337,8 @@ export function ContinuationPanel() {
     <section className="card">
       <h2>יצירת לוח המשך</h2>
       <p className="muted small">
-        ממשיך את הסדר של <strong>הלוח המקורי</strong> (לפני חילופים) מהמקום שבו הוא נגמר. לפני השמירה מוצגת טבלה
-        שאפשר לערוך בה כל משמרת.
+        ממשיך את <strong>הלוח המקורי</strong> (לפני חילופים) מהמקום שבו הוא נגמר. לפני השמירה מוצגת טבלה שאפשר
+        לערוך בה כל משמרת.
       </p>
       {showRestored && restored && (
         <p className="plan-banner small" role="status">
@@ -348,11 +375,31 @@ export function ContinuationPanel() {
               <span className="nowrap">({length} לילות)</span>.
             </p>
           )}
-          {from && to && (
+          <div className="field-group">
+            <span className="field-label">איך לבנות</span>
+            <div className="segmented" role="group" aria-label="איך לבנות">
+              <button className={rotation ? 'selected' : undefined} onClick={() => changed(setMode)('rotation')}>
+                סבב
+              </button>
+              <button className={!rotation ? 'selected' : undefined} onClick={() => changed(setMode)('copy')}>
+                העתקת התקופה הקודמת
+              </button>
+            </div>
+          </div>
+          {from && to && rotation && (
             <p className="muted small">
-              {customFrom ? 'הסדר נלקח מהלוח המקורי של ' : 'הסדר ממשיך ישר מהלוח המקורי של '}
+              כולם בתור, והתור ממשיך מהמקום שבו נעצר בלוח המקורי ({formatDateRange(from, to, true)}
+              {queue.length > 0 ? `, ${queue.length} אנשים בסבב` : ''}): מי ששמר הכי מזמן ראשון, ומי ששמר לאחרונה
+              מחכה הכי הרבה. כך מי שקיבל משמרת נוספת בתקופה הקודמת לא יקבל שוב, וכל אחד מקבל אותו מספר משמרות,
+              פלוס־מינוס אחת.
+            </p>
+          )}
+          {from && to && !rotation && (
+            <p className="muted small">
+              {customFrom ? 'הסדר נלקח מהלוח המקורי של ' : 'מעתיק כמו שהוא את הלוח המקורי של '}
               {length} הלילות {customFrom ? 'שבין' : 'שלפני כן'}, {formatDateRange(from, to, true)}
-              {sourceNames.length > 0 ? ` (${sourceNames.length} אנשים)` : ''}, בלי קשר ליום בשבוע.
+              {sourceNames.length > 0 ? ` (${sourceNames.length} אנשים)` : ''}, בלי קשר ליום בשבוע. מי שקיבל משמרת
+              נוספת בתקופה הקודמת יקבל אותה שוב.
             </p>
           )}
           {from && to && sourceShifts.length === 0 && (
@@ -363,23 +410,25 @@ export function ContinuationPanel() {
             <span>החלפת משמרת ראשונה ושנייה (מי שהיה ב־00:00 יעבור ל־03:00, ולהפך)</span>
           </label>
 
-          <details className="advanced" open={Boolean(customFrom)}>
-            <summary>
-              <strong>מתקדם:</strong> להעתיק את הסדר מתקופה אחרת
-            </summary>
-            <p className="muted small">
-              במקום הלילות שממש לפני הלוח החדש: בוחרים מאיזה לילה להתחיל להעתיק, והסדר יילקח מ־{length || 'אותו מספר'}{' '}
-              לילות מאותו לילה והלאה.
-            </p>
-            <div className="row wrap">
-              <DateField label="להעתיק החל מ־" value={customFrom} onChange={changed(setCustomFrom)} />
-              {customFrom && (
-                <button className="link small" onClick={() => changed(setCustomFrom)('')}>
-                  חזרה ללילות שלפני הלוח החדש
-                </button>
-              )}
-            </div>
-          </details>
+          {!rotation && (
+            <details className="advanced" open={Boolean(customFrom)}>
+              <summary>
+                <strong>מתקדם:</strong> להעתיק את הסדר מתקופה אחרת
+              </summary>
+              <p className="muted small">
+                במקום הלילות שממש לפני הלוח החדש: בוחרים מאיזה לילה להתחיל להעתיק, והסדר יילקח מ־{length || 'אותו מספר'}{' '}
+                לילות מאותו לילה והלאה.
+              </p>
+              <div className="row wrap">
+                <DateField label="להעתיק החל מ־" value={customFrom} onChange={changed(setCustomFrom)} />
+                {customFrom && (
+                  <button className="link small" onClick={() => changed(setCustomFrom)('')}>
+                    חזרה ללילות שלפני הלוח החדש
+                  </button>
+                )}
+              </div>
+            </details>
+          )}
 
           <h3>שינויים באנשים</h3>
           {changes.length === 0 && joiners.length === 0 && (
@@ -429,7 +478,11 @@ export function ContinuationPanel() {
                         <option key={n}>{n}</option>
                       ))}
                     </select>
-                    <span className="muted small">המשמרות נשארות פנויות ומסומנות, ואת השיבוץ קובעים בטבלה</span>
+                    <span className="muted small">
+                      {rotation
+                        ? 'יוצא מהסבב, והאחרים מכסים את התורות שלו'
+                        : 'המשמרות נשארות פנויות ומסומנות, ואת השיבוץ קובעים בטבלה'}
+                    </span>
                   </>
                 )}
                 <button
@@ -457,7 +510,9 @@ export function ContinuationPanel() {
                 <span className="muted small">
                   {after && name.trim()
                     ? `שובצו בטבלה: ${after.get(name.trim()) ?? 0} · ממוצע: ${average.toFixed(1)}`
-                    : 'את המשמרות קובעים בטבלה בתצוגה המקדימה'}
+                    : rotation
+                      ? 'נכנס לסוף התור'
+                      : 'את המשמרות קובעים בטבלה בתצוגה המקדימה'}
                 </span>
                 <button
                   className="icon small-icon"
@@ -498,7 +553,7 @@ export function ContinuationPanel() {
               <thead>
                 <tr>
                   <th>שם</th>
-                  <th>בלוח המקורי</th>
+                  <th>{rotation ? `ב־${length} הלילות הקודמים` : 'בלוח המקורי'}</th>
                   <th>בלוח החדש</th>
                 </tr>
               </thead>
