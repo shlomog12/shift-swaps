@@ -11,6 +11,7 @@ import { syncEnabled } from '../lib/gcalSync';
 import { useSyncStatus } from '../lib/useGcalSync';
 import { CalendarFeedSection } from './CalendarFeed';
 import { GcalSyncSection } from './GcalSync';
+import { AssistantsSection } from './Assistants';
 import { PushSection } from './PushSection';
 import { ChevronLeftIcon, EyeIcon, ShareIosIcon } from './Icons';
 import { setShareOffersEnabled, shareOffersEnabled, useFeedback } from './Feedback';
@@ -166,6 +167,11 @@ export function ProfileSheet({
               {...item('phone')}
             >
               <MyPhoneSection />
+            </ProfileItem>
+          )}
+          {!acting && me.profile.display_name && (
+            <ProfileItem id="assistants" title="עוזר AI" summary="Claude ועוד" tone="muted" {...item('assistants')}>
+              <AssistantsSection />
             </ProfileItem>
           )}
           <ProfileItem

@@ -2804,3 +2804,19 @@ details.past-activity h3 {
 .oauth-host {
   font-size: 1.05rem;
 }
+
+a.button.primary {
+  background: var(--primary);
+  color: var(--primary-text);
+}
+
+.assistant-url {
+  font-size: 0.8rem;
+  word-break: break-all;
+  user-select: all;
+}
+
+.assistant-steps {
+  margin: 0.25rem 0;
+  padding-inline-start: 1.25rem;
+}
