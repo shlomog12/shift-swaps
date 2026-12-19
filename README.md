@@ -108,6 +108,18 @@ the app reaches only calendars it created).
 5. SQL Editor → run `supabase/dashboard/gcal-outbox-trigger.sql` (after the push trigger; it reuses its address).
 6. In the app: profile → "יומן גוגל" → "חיבור ליומן גוגל".
 
+### 8. Assistants (MCP, read-only)
+
+`supabase/functions/mcp` lets Claude, ChatGPT or Gemini answer questions about the roster for a signed-in
+user ("when is my next shift?", "who wants a swap this week?"). It only reads, with the user's own token.
+
+1. Authentication → OAuth Server → enable; Authorization Path `/oauth/consent` (with the Site URL
+   `https://shlomog12.github.io/shift-swaps` it opens the app's consent screen); allow dynamic client
+   registration.
+2. Deploy `mcp` (files `index.ts`, `protocol.ts`, `tools.ts`; turn off "Enforce JWT verification").
+3. In the assistant, add a custom connector with the address
+   `https://<project-ref>.supabase.co/functions/v1/mcp` and sign in with the app's account.
+
 ### Exporting the roster
 
 **ניהול → ייבוא/ייצוא → ייצוא ל־CSV** downloads any date range as a CSV file (date, night, first shift,

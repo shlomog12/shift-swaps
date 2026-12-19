@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="robots" content="noindex" />
+    <title>אישור גישה</title>
+    <!--
+      The OAuth server's authorization path (Supabase: Authentication > OAuth Server). An assistant asking
+      for access to the roster (the MCP server) sends the user here with ?authorization_id=…; the app shows
+      the consent screen, after signing in if needed.
+    -->
+    <script>
+      location.replace('../../' + location.search);
+    </script>
+  </head>
+  <body>
+    <p><a href="../../">להמשך</a></p>
+  </body>
+</html>

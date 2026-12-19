@@ -3,6 +3,7 @@ import { api } from '../lib/api';
 import { useQuery, useRefresh } from '../lib/hooks';
 import { appLink } from '../lib/share';
 import type { UserStatus } from '../lib/types';
+import { pendingAuthorization } from '../lib/oauthConsent';
 import { supabase, supabaseUrl } from '../lib/supabase';
 import { WhatsAppButton } from './SwapRequests';
 
@@ -33,6 +34,9 @@ export function Login() {
         <img src="./icon.svg" alt="" width={72} height={72} />
         <h1>משמרות וחילופים</h1>
         <p>לוח המשמרות של השמירה: בקשות חילוף, התנדבויות ואישורן.</p>
+        {pendingAuthorization() && (
+          <p className="plan-banner small">עוזר AI ביקש גישה ללוח. אחרי ההתחברות יוצג מה הוא יוכל לראות, ותוכל לאשר או לדחות.</p>
+        )}
         <button className="primary big" onClick={signIn}>
           התחברות עם Google
         </button>

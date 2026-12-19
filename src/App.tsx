@@ -9,6 +9,7 @@ import { History } from './components/History';
 import { AccessPending, Login, SetupMissing } from './components/Login';
 import { MyShifts } from './components/MyShifts';
 import { NamePicker } from './components/NamePicker';
+import { OAuthConsent } from './components/OAuthConsent';
 import { ProfileSheet } from './components/Profile';
 import { CalendarIcon, HistoryIcon, SettingsIcon, SwapIcon, UserIcon } from './components/Icons';
 import { InboxButton, InboxSheet, useInbox } from './components/Inbox';
@@ -31,6 +32,7 @@ import { awaitingMyDecision, incomingForMe } from './lib/attention';
 import { useOnline } from './lib/pwa';
 import { useGcalSync, useServerGcalOnOpen } from './lib/useGcalSync';
 import { loadIncomingRequests, loadPendingOffers, loadProfile, loadUpcomingShifts } from './lib/queries';
+import { pendingAuthorization } from './lib/oauthConsent';
 import { clearSharedShift, readSharedShift } from './lib/share';
 import { isConfigured, supabase } from './lib/supabase';
 import { SYSTEM_ADMIN_LABEL, type Profile, type ShiftKey } from './lib/types';
@@ -71,6 +73,8 @@ function SignedInGate() {
 
 function ProfileGate({ userId, email }: { userId: string; email: string }) {
   const profile = useQuery(() => loadProfile(userId), [userId]);
+  // An assistant asking for access to the roster (MCP sign-in): decided before anything else.
+  const [authorization, setAuthorization] = useState(pendingAuthorization);
 
   const missing = !profile.loading && !profile.error && profile.data === null;
   if ((profile.error && !profile.data) || missing) {
@@ -85,6 +89,9 @@ function ProfileGate({ userId, email }: { userId: string; email: string }) {
   }
   if (!profile.data) return <SkeletonPage />;
   if (profile.data.status !== 'approved') return <AccessPending status={profile.data.status} email={email} />;
+  if (authorization) {
+    return <OAuthConsent authorizationId={authorization} profile={profile.data} onDone={() => setAuthorization(null)} />;
+  }
   // Admins may have no roster name: a system manager who runs the roster but is not one of the guards.
   if (!profile.data.display_name && !profile.data.is_admin) return <NamePicker email={email} />;
   return <Shell profile={profile.data} email={email} />;

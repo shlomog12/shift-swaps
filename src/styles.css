@@ -2777,3 +2777,19 @@ details.past-activity h3 {
   border-radius: 50%;
   background: var(--accent);
 }
+
+/* Approving an assistant's access to the roster (MCP sign-in). */
+.oauth-consent {
+  max-width: 28rem;
+  text-align: start;
+}
+
+.oauth-consent img {
+  display: block;
+  margin: 0 auto 0.5rem;
+}
+
+.oauth-scopes {
+  margin: 0.25rem 0 0.75rem;
+  padding-inline-start: 1.25rem;
+}
