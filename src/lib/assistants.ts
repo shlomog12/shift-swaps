@@ -28,4 +28,4 @@ export function isClaude(client: { name?: string | null; uri?: string | null }):
 
 /** ChatGPT and Gemini have no link that fills the connector in: these open where it is added. */
 export const CHATGPT_SETTINGS = 'https://chatgpt.com/#settings/Connectors/Advanced';
-export const GEMINI_APPS = 'https://gemini.google.com/apps';
+export const GEMINI_HOME = 'https://gemini.google.com/';

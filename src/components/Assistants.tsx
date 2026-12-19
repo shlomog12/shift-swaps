@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { OAuthGrant } from '@supabase/supabase-js';
-import { CHATGPT_SETTINGS, GEMINI_APPS, claudeInstallLink, isClaude, mcpUrl } from '../lib/assistants';
+import { CHATGPT_SETTINGS, GEMINI_HOME, claudeInstallLink, isClaude, mcpUrl } from '../lib/assistants';
 import { supabase, supabaseUrl } from '../lib/supabase';
 import { useFeedback } from './Feedback';
 
@@ -138,7 +138,7 @@ export function AssistantsSection() {
         <div className="assistant-other">
           <a
             className="button"
-            href={GEMINI_APPS}
+            href={GEMINI_HOME}
             target="_blank"
             rel="noopener noreferrer"
             onClick={() => copy('הכתובת הועתקה. ב־Gemini מדביקים אותה ב־Add a custom app.')}
@@ -146,9 +146,9 @@ export function AssistantsSection() {
             העתקה ופתיחת Gemini
           </a>
           <p className="muted small">
-            הכתובת מועתקת ועמוד Connected apps נפתח. תחת Custom apps לוחצים Add a custom app, מדביקים את הכתובת, לוחצים
-            Next ומאשרים את הגישה באפליקציה. אם העמוד לא נפתח שם: Settings ← Connected apps (לפעמים תחת Personal
-            Intelligence). כרגע זמין רק בחלק מהמדינות והחשבונות.
+            הכתובת מועתקת ו־Gemini נפתח. בהגדרות (Settings) נכנסים ל־Connected apps (לפעמים תחת Personal
+            Intelligence), ותחת Custom apps לוחצים Add a custom app, מדביקים ולוחצים Next. את זה אפשר לעשות רק באתר,
+            לא באפליקציה, ולכן הכי נוח מהמחשב. אחר כך זה עובד גם בטלפון. כרגע זמין רק בחלק מהמדינות והחשבונות.
           </p>
         </div>
       </details>
