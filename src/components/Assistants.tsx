@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { OAuthGrant } from '@supabase/supabase-js';
-import { CHATGPT_SETTINGS, GEMINI_HOME, claudeInstallLink, isClaude, mcpUrl } from '../lib/assistants';
+import { CHATGPT_SETTINGS, GEMINI_APPS, claudeInstallLink, isClaude, mcpUrl } from '../lib/assistants';
 import { supabase, supabaseUrl } from '../lib/supabase';
 import { useFeedback } from './Feedback';
 
@@ -80,13 +80,12 @@ export function AssistantsSection() {
   const grants = useGrants();
   const claudeConnected = Boolean(grants.grants?.some((g) => isClaude(g.client)));
 
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(address);
-      toast('הכתובת הועתקה');
-    } catch {
-      toast('לא הצלחתי להעתיק. אפשר לסמן את הכתובת ולהעתיק ידנית.', 'error');
-    }
+  // Not awaited before the link opens: the new tab must open within the tap, or the browser may block it.
+  function copy(done = 'הכתובת הועתקה') {
+    navigator.clipboard.writeText(address).then(
+      () => toast(done),
+      () => toast('לא הצלחתי להעתיק. אפשר לסמן את הכתובת ולהעתיק ידנית.', 'error'),
+    );
   }
 
   return (
@@ -117,26 +116,39 @@ export function AssistantsSection() {
         </p>
         <div className="row wrap">
           <code className="ltr-inline assistant-url">{address}</code>
-          <button className="small" onClick={copy}>
+          <button className="small" onClick={() => copy()}>
             העתקת הכתובת
           </button>
         </div>
         <div className="assistant-other">
-          <a className="button" href={CHATGPT_SETTINGS} target="_blank" rel="noopener noreferrer">
-            פתיחת ההגדרות ב־ChatGPT
+          <a
+            className="button"
+            href={CHATGPT_SETTINGS}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={() => copy('הכתובת הועתקה. ב־ChatGPT מדביקים אותה במחבר החדש.')}
+          >
+            העתקה ופתיחת ChatGPT
           </a>
           <p className="muted small">
-            ב־Advanced settings מפעילים Developer mode, לוחצים Create, מדביקים את הכתובת ומאשרים את הגישה באפליקציה.
-            זמין רק בחלק מהמנויים.
+            הכתובת מועתקת וההגדרות נפתחות. ב־Advanced settings מפעילים Developer mode, לוחצים Create, מדביקים את הכתובת
+            ומאשרים את הגישה באפליקציה. זמין רק בחלק מהמנויים.
           </p>
         </div>
         <div className="assistant-other">
-          <a className="button" href={GEMINI_HOME} target="_blank" rel="noopener noreferrer">
-            פתיחת Gemini
+          <a
+            className="button"
+            href={GEMINI_APPS}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={() => copy('הכתובת הועתקה. ב־Gemini מדביקים אותה ב־Add a custom app.')}
+          >
+            העתקה ופתיחת Gemini
           </a>
           <p className="muted small">
-            בהגדרות (Settings) נכנסים ל־Connected apps, ותחת Custom apps מדביקים את הכתובת. כרגע זמין רק בחלק מהמדינות
-            ומהחשבונות.
+            הכתובת מועתקת ועמוד Connected apps נפתח. תחת Custom apps לוחצים Add a custom app, מדביקים את הכתובת, לוחצים
+            Next ומאשרים את הגישה באפליקציה. אם העמוד לא נפתח שם: Settings ← Connected apps (לפעמים תחת Personal
+            Intelligence). כרגע זמין רק בחלק מהמדינות והחשבונות.
           </p>
         </div>
       </details>
