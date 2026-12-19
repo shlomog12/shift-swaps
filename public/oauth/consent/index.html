@@ -10,7 +10,9 @@
       the consent screen, after signing in if needed.
     -->
     <script>
-      location.replace('../../' + location.search);
+      // The app's address is everything before /oauth/consent: with a Site URL that ends in "/", the
+      // OAuth server's link has a doubled slash (…/shift-swaps//oauth/consent), so this does not count on it.
+      location.replace(location.pathname.replace(/\/+oauth\/consent\/?$/, '/') + location.search);
     </script>
   </head>
   <body>
