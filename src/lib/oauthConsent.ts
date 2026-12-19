@@ -24,3 +24,35 @@ export function pendingAuthorization(): string | null {
 export function clearPendingAuthorization(): void {
   sessionStorage.removeItem(KEY);
 }
+
+export type Destination =
+  | { kind: 'known'; name: string; host: string }
+  | { kind: 'local'; host: string }
+  | { kind: 'unknown'; host: string };
+
+const KNOWN: [RegExp, string][] = [
+  [/(^|\.)claude\.(ai|com)$/, 'Claude'],
+  [/(^|\.)anthropic\.com$/, 'Claude'],
+  [/(^|\.)chatgpt\.com$/, 'ChatGPT'],
+  [/(^|\.)openai\.com$/, 'ChatGPT'],
+  [/(^|\.)gemini\.google\.com$/, 'Gemini'],
+];
+
+/**
+ * Where approving sends the access: the host of the redirect address, and the assistant it belongs to when
+ * it is a known one. Any app can register under any name, so the address is what tells a real assistant
+ * from one that only calls itself so.
+ */
+export function destination(redirectUri: string): Destination {
+  let url: URL;
+  try {
+    url = new URL(redirectUri);
+  } catch {
+    return { kind: 'unknown', host: redirectUri };
+  }
+  const host = url.hostname.toLowerCase();
+  if (host === 'localhost' || host === '127.0.0.1' || host === '[::1]') return { kind: 'local', host: url.host };
+  const known = KNOWN.find(([pattern]) => pattern.test(host));
+  if (known && url.protocol === 'https:') return { kind: 'known', name: known[1], host };
+  return { kind: 'unknown', host: url.host };
+}

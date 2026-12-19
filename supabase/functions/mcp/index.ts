@@ -51,7 +51,8 @@ function userData(db: SupabaseClient, userId: string): Data {
     },
     async names() {
       await requireApproved();
-      const { data, error } = await db.rpc('roster_names');
+      // GET: requests from an assistant's token may only read (migration 20261225000000_oauth_read_only).
+      const { data, error } = await db.rpc('roster_names', undefined, { get: true });
       if (error) throw new Error(error.message);
       return ((data ?? []) as { name: string }[]).map((r) => r.name);
     },

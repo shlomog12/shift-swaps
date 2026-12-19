@@ -2793,3 +2793,14 @@ details.past-activity h3 {
   margin: 0.25rem 0 0.75rem;
   padding-inline-start: 1.25rem;
 }
+
+.oauth-destination {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0.5rem 0.7rem;
+  margin: 0.5rem 0 0.75rem;
+}
+
+.oauth-host {
+  font-size: 1.05rem;
+}

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { clearPendingAuthorization } from '../lib/oauthConsent';
+import { clearPendingAuthorization, destination } from '../lib/oauthConsent';
 import { supabase } from '../lib/supabase';
 import type { Profile } from '../lib/types';
 
@@ -55,12 +55,7 @@ export function OAuthConsent({ authorizationId, profile, onDone }: { authorizati
     onDone();
   }
 
-  let host = '';
-  try {
-    host = details ? new URL(details.redirectUri).host : '';
-  } catch {
-    host = details?.redirectUri ?? '';
-  }
+  const target = details ? destination(details.redirectUri) : null;
 
   return (
     <div className="center-page">
@@ -78,15 +73,28 @@ export function OAuthConsent({ authorizationId, profile, onDone }: { authorizati
         {details && (
           <>
             <h1>לאשר ל{details.clientName} גישה ללוח?</h1>
+            {target && (
+              <div className={`oauth-destination${target.kind === 'unknown' ? ' warning-note' : ''}`}>
+                <div>
+                  הגישה תעבור אל:{' '}
+                  <strong dir="ltr" className="oauth-host">
+                    {target.host}
+                  </strong>
+                </div>
+                {target.kind === 'known' && <div className="small">זו הכתובת של {target.name}.</div>}
+                {target.kind === 'local' && (
+                  <div className="small">תוכנה במחשב הזה (למשל Claude Code). אשר רק אם הפעלת אותה עכשיו בעצמך.</div>
+                )}
+                {target.kind === 'unknown' && (
+                  <div className="small">
+                    <strong>כתובת לא מוכרת.</strong> את השם "{details.clientName}" בחר מי שביקש את הגישה, והוא לא מוכיח
+                    כלום. אשר רק אם אתה יודע בדיוק מה הכתובת הזו.
+                  </div>
+                )}
+              </div>
+            )}
             <p>
-              <strong>{details.clientName}</strong>
-              {host && (
-                <span className="muted small" dir="ltr">
-                  {' '}
-                  ({host})
-                </span>
-              )}{' '}
-              יוכל לקרוא את לוח המשמרות בשמך, {profile.display_name ?? details.email}:
+              <strong>{details.clientName}</strong> יוכל לקרוא את לוח המשמרות בשמך, {profile.display_name ?? details.email}:
             </p>
             <ul className="oauth-scopes">
               <li>המשמרות שלך ושל כל השאר, ומי מחפש חילוף</li>

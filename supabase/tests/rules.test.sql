@@ -751,4 +751,24 @@ select test.eq((select count(*) from public.shifts where lower(assignee) = lower
                'no shift keeps the old name');
 select public.admin_rename_name('שם חדש לסי', :'c_name');
 
+-- ---- Assistants signed in through OAuth may only read (the Data API's pre-request check). ----
+reset role;
+create function test.request(p_method text, p_claims text) returns void language plpgsql as $$
+begin
+  perform set_config('request.method', p_method, true);
+  perform set_config('request.jwt.claims', p_claims, true);
+  perform public.check_request();
+end;
+$$;
+select test.request('POST', '{"sub": "u", "role": "authenticated"}');            -- the app: anything goes
+select test.request('PATCH', '{"sub": "u", "role": "authenticated"}');
+select test.request('POST', '');                                                -- no token
+select test.request('POST', 'not json');
+select test.request('GET', '{"sub": "u", "client_id": "assistant"}');           -- an assistant reads
+select test.request('HEAD', '{"sub": "u", "client_id": "assistant"}');
+select test.expect_error('select test.request(''POST'', ''{"sub": "u", "client_id": "assistant"}'')', '%oauth_read_only');
+select test.expect_error('select test.request(''PATCH'', ''{"sub": "u", "client_id": "assistant"}'')', '%oauth_read_only');
+select test.expect_error('select test.request(''DELETE'', ''{"sub": "u", "client_id": "assistant"}'')', '%oauth_read_only');
+select set_config('request.method', '', false), set_config('request.jwt.claims', '', false);
+
 \echo 'All rule tests passed.'

@@ -117,6 +117,8 @@ user ("when is my next shift?", "who wants a swap this week?"). It only reads, w
    `https://shlomog12.github.io/shift-swaps` it opens the app's consent screen); allow dynamic client
    registration.
 2. Deploy `mcp` (files `index.ts`, `protocol.ts`, `tools.ts`; turn off "Enforce JWT verification").
+   SQL Editor → run `20261225000000_oauth_read_only.sql`: tokens issued to assistants (they carry a
+   `client_id`) may only read, whatever they call. Redeploy `gcal` too: it refuses them as well.
 3. In the assistant, add a custom connector with the address
    `https://<project-ref>.supabase.co/functions/v1/mcp` and sign in with the app's account.
 

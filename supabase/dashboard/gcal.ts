@@ -245,7 +245,15 @@ async function signedInUser(request: Request): Promise<string | null> {
   const jwt = (request.headers.get('Authorization') ?? '').replace(/^Bearer /, '');
   if (!jwt) return null;
   const { data } = await db.auth.getUser(jwt);
-  return data.user?.id ?? null;
+  if (!data.user) return null;
+  // A token issued to an assistant through the OAuth server (it has a client_id) may not change anything.
+  try {
+    const payload = JSON.parse(atob(jwt.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+    if (payload.client_id) return null;
+  } catch {
+    return null;
+  }
+  return data.user.id;
 }
 
 Deno.serve(async (request: Request) => {
