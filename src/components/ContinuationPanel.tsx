@@ -101,7 +101,9 @@ export function ContinuationPanel() {
   const [lengthBy, setLengthBy] = useState<LengthBy>(restored ? (restored.lengthBy ?? 'months') : 'cycles');
   const [cycles, setCycles] = useState(restored?.cycles ?? DEFAULT_CYCLES);
   const byCycles = rotation && lengthBy === 'cycles';
-  const [swapSlots, setSwapSlots] = useState(restored?.swapSlots ?? false);
+  // On by default: the hours change every round. In a rotation, each person gets the other shift of the night
+  // than last time; in a copy, the first and second shifts are swapped.
+  const [swapSlots, setSwapSlots] = useState(restored?.swapSlots ?? true);
   const [changes, setChanges] = useState<PeopleChange[]>(restored?.changes ?? []);
   const [joiners, setJoiners] = useState<string[]>(restored?.joiners ?? []);
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -167,6 +169,7 @@ export function ContinuationPanel() {
     setMonths(DEFAULT_MONTHS);
     setLengthBy('cycles');
     setCycles(DEFAULT_CYCLES);
+    setSwapSlots(true);
     setCustomFrom('');
     setDraft(null);
   }
@@ -239,17 +242,17 @@ export function ContinuationPanel() {
       return;
     }
     const clean = changes.map((c) => (c.kind === 'replace' ? { ...c, to: c.to.trim() } : c));
-    const opts = { from, to, start: effectiveStart, swapSlots };
+    const opts = { from, to, start: effectiveStart };
     const rows = rotation
-      ? generateRotation(all.data ?? [], { ...opts, end, changes: clean, joiners })
-      : generateContinuation(all.data ?? [], { ...opts, changes: clean });
+      ? generateRotation(all.data ?? [], { ...opts, end, alternateSlots: swapSlots, changes: clean, joiners })
+      : generateContinuation(all.data ?? [], { ...opts, swapSlots, changes: clean });
     if (rows.length === 0) {
       setError(rotation ? 'אין אף אחד בסבב: אין משמרות בתקופה שלפני הלוח החדש.' : 'אין משמרות בטווח שנבחר.');
       return;
     }
     // Copy: which emptied cells belonged to a leaver, to mark them until the admin fills them. In a rotation
     // the others cover a leaver's turns, so nothing is left open.
-    const kept = rotation ? [] : generateContinuation(all.data ?? [], { ...opts, changes: clean.filter((c) => c.kind === 'replace') });
+    const kept = rotation ? [] : generateContinuation(all.data ?? [], { ...opts, swapSlots, changes: clean.filter((c) => c.kind === 'replace') });
     const leavers = new Set(clean.filter((c) => c.kind === 'remove').map((c) => c.name.toLowerCase()));
     const left = new Map<string, string>();
     kept.forEach((r, i) => {
@@ -474,7 +477,11 @@ export function ContinuationPanel() {
           )}
           <label className="toggle-row">
             <input type="checkbox" checked={swapSlots} onChange={(e) => changed(setSwapSlots)(e.target.checked)} />
-            <span>החלפת משמרת ראשונה ושנייה (מי שהיה ב־00:00 יעבור ל־03:00, ולהפך)</span>
+            <span>
+              {rotation
+                ? 'החלפת שעות בכל סבב: כל אחד מקבל את המשמרת השנייה מזו שהייתה לו בפעם הקודמת (מי שהיה ב־00:00 יהיה ב־03:00, ולהפך)'
+                : 'החלפת משמרת ראשונה ושנייה (מי שהיה ב־00:00 יעבור ל־03:00, ולהפך)'}
+            </span>
           </label>
 
           {!rotation && (

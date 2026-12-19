@@ -35,7 +35,11 @@ export interface RotationOptions {
   /** First and last night of the new roster. */
   start: string;
   end: string;
-  swapSlots: boolean;
+  /**
+   * Hours change every round: each person is put on the other shift of the night than on their previous one
+   * (00:00 after 03:00 and back), where the person sharing the night allows it.
+   */
+  alternateSlots: boolean;
   changes: PeopleChange[];
   /** New people: they join at the end of the line. */
   joiners: string[];
@@ -64,16 +68,21 @@ const plannedName = (s: Shift) => ('planned_assignee' in s ? (s.planned_assignee
  * last shift is longest ago first. In a regular rotation this is exactly who comes next, and after that.
  */
 export function rotationQueue(shifts: Shift[], from: string, to: string): string[] {
-  const last = new Map<string, { name: string; at: string }>();
+  return [...lastShifts(shifts, from, to).values()].sort((a, b) => a.at.localeCompare(b.at)).map((p) => p.name);
+}
+
+/** Everyone's last shift in [from, to] of the original roster, by lower-case name. */
+function lastShifts(shifts: Shift[], from: string, to: string): Map<string, { name: string; at: string; slot: 1 | 2 }> {
+  const last = new Map<string, { name: string; at: string; slot: 1 | 2 }>();
   for (const s of shifts) {
     const name = plannedName(s)?.trim();
     if (!name || s.night < from || s.night > to) continue;
     const at = `${s.night}/${s.slot}`;
     const key = name.toLowerCase();
     const seen = last.get(key);
-    if (!seen || at > seen.at) last.set(key, { name, at });
+    if (!seen || at > seen.at) last.set(key, { name, at, slot: s.slot });
   }
-  return [...last.values()].sort((a, b) => a.at.localeCompare(b.at)).map((p) => p.name);
+  return last;
 }
 
 /**
@@ -86,14 +95,33 @@ export function generateRotation(shifts: Shift[], opts: RotationOptions): Import
   const queue = rotationLine(rotationQueue(shifts, opts.from, opts.to), opts.changes, opts.joiners);
   if (queue.length === 0 || opts.end < opts.start) return [];
 
+  // Everyone's previous shift of the night (1 or 2); a replacement carries on from the one they replace.
+  const lastSlot = new Map([...lastShifts(shifts, opts.from, opts.to)].map(([key, p]) => [key, p.slot]));
+  for (const change of opts.changes) {
+    const from = lastSlot.get((change.kind === 'replace' ? change.from : '').toLowerCase());
+    const to = change.kind === 'replace' ? change.to.trim().toLowerCase() : '';
+    if (from && to && !lastSlot.has(to)) lastSlot.set(to, from);
+  }
+  /** Whether `name` on `slot` is on the other shift than last time (or has no last time). */
+  const flips = (name: string | null, slot: 1 | 2) => !name || lastSlot.get(name.toLowerCase()) !== slot;
+
   let at = 0;
   const next = () => queue[at++ % queue.length];
   const rows: ImportRow[] = [];
   for (let night = opts.start; night <= opts.end; night = addDays(night, 1)) {
-    const first = next();
+    let first: string | null = next();
     // One person alone cannot take both shifts of a night.
-    const second = queue.length > 1 ? next() : null;
-    rows.push(opts.swapSlots ? { night, slot1: second, slot2: first } : { night, slot1: first, slot2: second });
+    let second: string | null = queue.length > 1 ? next() : null;
+    if (opts.alternateSlots) {
+      // Turned around when that gives more of the two the other hours than last time; on a tie (both had the
+      // same shift last time), the first in line gets the change.
+      const kept = Number(flips(first, 1)) + Number(flips(second, 2));
+      const turned = Number(flips(second, 1)) + Number(flips(first, 2));
+      if (turned > kept || (turned === kept && !flips(first, 1) && flips(first, 2))) [first, second] = [second, first];
+      if (first) lastSlot.set(first.toLowerCase(), 1);
+      if (second) lastSlot.set(second.toLowerCase(), 2);
+    }
+    rows.push({ night, slot1: first, slot2: second });
   }
   return rows;
 }

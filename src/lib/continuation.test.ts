@@ -83,7 +83,7 @@ const tally = (rows: ReturnType<typeof generateContinuation>) => {
   for (const r of rows) for (const n of [r.slot1, r.slot2]) if (n) out.set(n, (out.get(n) ?? 0) + 1);
   return out;
 };
-const rot = { from: '2026-12-01', to: '2026-12-30', start: '2026-12-31', end: '2027-01-29', swapSlots: false, changes: [], joiners: [] };
+const rot = { from: '2026-12-01', to: '2026-12-30', start: '2026-12-31', end: '2027-01-29', alternateSlots: false, changes: [], joiners: [] };
 
 describe('rotationQueue', () => {
   it('puts first whoever served longest ago', () => {
@@ -160,9 +160,9 @@ describe('rotation', () => {
     ]);
   });
 
-  it('swaps the first and second shifts', () => {
-    const rows = generateRotation(source(), { ...rot, from: '2026-12-01', to: '2026-12-10', start: '2026-12-11', end: '2026-12-11', swapSlots: true });
-    expect(rows).toEqual([{ night: '2026-12-11', slot1: 'דנה', slot2: 'אבי' }]);
+  it('without alternating, everyone keeps their hours', () => {
+    const rows = generateRotation(source(), { ...rot, from: '2026-12-01', to: '2026-12-10', start: '2026-12-11', end: '2026-12-11' });
+    expect(rows).toEqual([{ night: '2026-12-11', slot1: 'אבי', slot2: 'דנה' }]);
   });
 
   it('never puts one person on both shifts of a night', () => {
@@ -175,6 +175,58 @@ describe('rotation', () => {
 
   it('is empty with nobody in the source', () => {
     expect(generateRotation([], rot)).toEqual([]);
+  });
+});
+
+/** Each person's shifts of the night (1 or 2) in order: their last one in the old roster, then the new rows. */
+function slotsByPerson(old: Shift[], rows: ReturnType<typeof generateContinuation>): Map<string, number[]> {
+  const out = new Map<string, number[]>();
+  const add = (name: string | null, slot: number) => name && out.set(name, [...(out.get(name) ?? []), slot]);
+  for (const s of [...old].sort((a, b) => a.night.localeCompare(b.night) || a.slot - b.slot)) {
+    if (s.planned_assignee) out.set(s.planned_assignee, [s.slot]);
+  }
+  for (const r of rows) {
+    add(r.slot1, 1);
+    add(r.slot2, 2);
+  }
+  return out;
+}
+const alternates = (slots: number[]) => slots.every((slot, i) => i === 0 || slot !== slots[i - 1]);
+
+describe('alternating hours', () => {
+  it('60 people: everyone on the other hours than last round', () => {
+    const people = Array.from({ length: 60 }, (_, i) => `p${i + 1}`);
+    const old = turns(people, '2026-12-01', 30);
+    const rows = generateRotation(old, { ...rot, end: '2027-01-29', alternateSlots: true });
+    for (const slots of slotsByPerson(old, rows).values()) expect(alternates(slots)).toBe(true);
+  });
+
+  it('several rounds in one roster: the hours change every round, with an even or odd number of people', () => {
+    for (const people of [['א', 'ב', 'ג', 'ד'], ['א', 'ב', 'ג', 'ד', 'ה']]) {
+      const old = turns(people, '2026-12-01', people.length);
+      const rows = generateRotation(old, { ...rot, from: '2026-12-01', to: addDays('2026-12-01', people.length - 1), start: addDays('2026-12-01', people.length), end: addDays('2026-12-01', people.length * 4 - 1), alternateSlots: true });
+      for (const slots of slotsByPerson(old, rows).values()) expect(alternates(slots)).toBe(true);
+    }
+  });
+
+  it('two who had the same hours last time: the first in line gets the change', () => {
+    // אבי and דנה both last had the first shift, and are next in line: they share the next night.
+    const old = [
+      shift('2026-12-01', 1, 'אבי'),
+      shift('2026-12-01', 2, 'רון'),
+      shift('2026-12-02', 1, 'דנה'),
+      shift('2026-12-02', 2, 'מיכל'),
+      shift('2026-12-03', 1, 'רון'),
+      shift('2026-12-03', 2, 'מיכל'),
+    ];
+    const rows = generateRotation(old, { ...rot, from: '2026-12-01', to: '2026-12-03', start: '2026-12-04', end: '2026-12-04', alternateSlots: true });
+    expect(rows).toEqual([{ night: '2026-12-04', slot1: 'דנה', slot2: 'אבי' }]);
+  });
+
+  it('a replacement carries on from the hours of the one they replace', () => {
+    const old = [shift('2026-12-01', 1, 'אבי'), shift('2026-12-01', 2, 'דנה')];
+    const rows = generateRotation(old, { ...rot, from: '2026-12-01', to: '2026-12-01', start: '2026-12-02', end: '2026-12-02', alternateSlots: true, changes: [{ kind: 'replace', from: 'אבי', to: 'שירה' }] });
+    expect(rows).toEqual([{ night: '2026-12-02', slot1: 'דנה', slot2: 'שירה' }]);
   });
 });
 
