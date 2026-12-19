@@ -1,20 +1,19 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { OAuthGrant } from '@supabase/supabase-js';
-import { claudeInstallLink, mcpUrl } from '../lib/assistants';
+import { CHATGPT_SETTINGS, GEMINI_HOME, claudeInstallLink, isClaude, mcpUrl } from '../lib/assistants';
 import { supabase, supabaseUrl } from '../lib/supabase';
 import { useFeedback } from './Feedback';
 
 const grantedOn = (iso: string) =>
   new Date(iso).toLocaleDateString('he-IL', { timeZone: 'Asia/Jerusalem', day: 'numeric', month: 'numeric', year: 'numeric' });
 
-/** The assistants this user approved (OAuth grants), each with a way to take the access back. */
-function ConnectedAssistants() {
-  const { confirm, toast } = useFeedback();
+type Grants = { grants: OAuthGrant[] | null; failed: boolean; reload: () => Promise<void> };
+
+/** The assistants this user approved (OAuth grants). */
+function useGrants(): Grants {
   const [grants, setGrants] = useState<OAuthGrant[] | null>(null);
   const [failed, setFailed] = useState(false);
-  const [busy, setBusy] = useState<string | null>(null);
-
-  const load = useCallback(async () => {
+  const reload = useCallback(async () => {
     const { data, error } = await supabase.auth.oauth.listGrants();
     if (error) {
       setFailed(true);
@@ -23,10 +22,16 @@ function ConnectedAssistants() {
     setFailed(false);
     setGrants(data ?? []);
   }, []);
-
   useEffect(() => {
-    void load();
-  }, [load]);
+    void reload();
+  }, [reload]);
+  return { grants, failed, reload };
+}
+
+/** The approved assistants, each with a way to take the access back. */
+function ConnectedAssistants({ grants, failed, reload }: Grants) {
+  const { confirm, toast } = useFeedback();
+  const [busy, setBusy] = useState<string | null>(null);
 
   async function revoke(grant: OAuthGrant) {
     const name = grant.client.name || 'העוזר';
@@ -45,7 +50,7 @@ function ConnectedAssistants() {
       return;
     }
     toast(`${name} נותק`);
-    await load();
+    await reload();
   }
 
   if (failed) return <p className="muted small">לא הצלחתי לטעון את רשימת העוזרים המחוברים.</p>;
@@ -72,6 +77,8 @@ function ConnectedAssistants() {
 export function AssistantsSection() {
   const { toast } = useFeedback();
   const address = mcpUrl(supabaseUrl);
+  const grants = useGrants();
+  const claudeConnected = Boolean(grants.grants?.some((g) => isClaude(g.client)));
 
   async function copy() {
     try {
@@ -89,30 +96,49 @@ export function AssistantsSection() {
         אחרי החיבור אפשר לשאול את העוזר, למשל: "מתי המשמרת הבאה שלי?" או "מי מחפש חילוף השבוע?". העוזר רק קורא את
         הלוח ורואה מה שאתה רואה כאן. הוא לא יכול לשנות כלום.
       </p>
-      <a className="button primary" href={claudeInstallLink(supabaseUrl)} target="_blank" rel="noopener noreferrer">
-        חיבור ל־Claude
-      </a>
-      <p className="muted small">
-        ב־Claude לוחצים "הוסף", ואז מאשרים את הגישה בחלון של האפליקציה שנפתח.
-      </p>
+      {claudeConnected ? (
+        <p className="success small">✓ Claude מחובר. אפשר לשאול אותו על הלוח בכל שיחה.</p>
+      ) : (
+        <>
+          <a className="button primary" href={claudeInstallLink(supabaseUrl)} target="_blank" rel="noopener noreferrer">
+            חיבור ל־Claude
+          </a>
+          <p className="muted small">ב־Claude לוחצים "הוסף", ואז מאשרים את הגישה בחלון של האפליקציה שנפתח.</p>
+        </>
+      )}
       <h4 className="assistant-subtitle">עוזרים מחוברים</h4>
-      <ConnectedAssistants />
+      <ConnectedAssistants {...grants} />
       <details className="advanced">
         <summary>
           <strong>עוזרים אחרים</strong> (ChatGPT, Gemini)
         </summary>
-        <p className="muted small">מוסיפים בהגדרות של העוזר מחבר (Connector) חדש עם הכתובת הזו:</p>
+        <p className="muted small">
+          שם אין קישור שממלא את הפרטים לבד: מעתיקים את הכתובת, פותחים את ההגדרות ומוסיפים מחבר חדש.
+        </p>
         <div className="row wrap">
           <code className="ltr-inline assistant-url">{address}</code>
           <button className="small" onClick={copy}>
-            העתקה
+            העתקת הכתובת
           </button>
         </div>
-        <ul className="muted small assistant-steps">
-          <li>ChatGPT: בהגדרות, תחת Apps, מפעילים Developer mode ויוצרים מחבר.</li>
-          <li>Gemini: בהגדרות, תחת Connected apps, מוסיפים Custom app.</li>
-        </ul>
-        <p className="muted small">הזמינות שם תלויה במנוי ובמדינה.</p>
+        <div className="assistant-other">
+          <a className="button" href={CHATGPT_SETTINGS} target="_blank" rel="noopener noreferrer">
+            פתיחת ההגדרות ב־ChatGPT
+          </a>
+          <p className="muted small">
+            ב־Advanced settings מפעילים Developer mode, לוחצים Create, מדביקים את הכתובת ומאשרים את הגישה באפליקציה.
+            זמין רק בחלק מהמנויים.
+          </p>
+        </div>
+        <div className="assistant-other">
+          <a className="button" href={GEMINI_HOME} target="_blank" rel="noopener noreferrer">
+            פתיחת Gemini
+          </a>
+          <p className="muted small">
+            בהגדרות (Settings) נכנסים ל־Connected apps, ותחת Custom apps מדביקים את הכתובת. כרגע זמין רק בחלק מהמדינות
+            ומהחשבונות.
+          </p>
+        </div>
       </details>
     </section>
   );

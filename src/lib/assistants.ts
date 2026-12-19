@@ -20,3 +20,12 @@ export function claudeInstallLink(supabaseUrl: string): string {
   });
   return `https://claude.ai/customize/connectors?${params.toString().replace(/\+/g, '%20')}`;
 }
+
+/** Whether an approved assistant is Claude (by the name and address it registered with). */
+export function isClaude(client: { name?: string | null; uri?: string | null }): boolean {
+  return /\bclaude\b/i.test(client.name ?? '') || /(^|\/\/|\.)claude\.(ai|com)(\/|$)/i.test(client.uri ?? '');
+}
+
+/** ChatGPT and Gemini have no link that fills the connector in: these open where it is added. */
+export const CHATGPT_SETTINGS = 'https://chatgpt.com/#settings/Connectors/Advanced';
+export const GEMINI_HOME = 'https://gemini.google.com/';
