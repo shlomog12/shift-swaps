@@ -170,7 +170,7 @@ export function ProfileSheet({
             </ProfileItem>
           )}
           {!acting && me.profile.display_name && (
-            <ProfileItem id="assistants" title="עוזר AI" summary="Claude ועוד" tone="muted" {...item('assistants')}>
+            <ProfileItem id="assistants" title="עוזר AI" summary="Claude" tone="muted" {...item('assistants')}>
               <AssistantsSection />
             </ProfileItem>
           )}

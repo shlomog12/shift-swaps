@@ -2805,17 +2805,6 @@ details.past-activity h3 {
   font-size: 1.05rem;
 }
 
-.assistant-url {
-  font-size: 0.8rem;
-  word-break: break-all;
-  user-select: all;
-}
-
-.assistant-steps {
-  margin: 0.25rem 0;
-  padding-inline-start: 1.25rem;
-}
-
 .assistant-subtitle {
   margin: 1rem 0 0.35rem;
   font-size: 0.95rem;
@@ -2834,8 +2823,4 @@ details.past-activity h3 {
   gap: 0.75rem;
   padding: 0.45rem 0;
   border-bottom: 1px solid var(--border);
-}
-
-.assistant-other {
-  margin-top: 0.75rem;
 }
