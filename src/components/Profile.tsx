@@ -229,7 +229,7 @@ export function ProfileSheet({
             </ProfileItem>
           )}
           {admin && (
-            <ProfileItem id="admin" title="ניהול" summary={admin.mode ? 'מצב מנהל' : 'מצב משתמש'} {...item('admin')}>
+            <ProfileItem id="admin" title="הגדרות מנהל" summary={admin.mode ? 'מצב מנהל' : 'מצב משתמש'} {...item('admin')}>
               <section className="profile-section admin-section">
                 {admin.canSwitch && (
                   <div className="admin-group">
@@ -317,7 +317,7 @@ function SupportSection({ reporter, isAdmin }: { reporter: string; isAdmin: bool
         <p className="muted small">
           {contact.data
             ? `ל${name}, התומך הטכני, אין מספר טלפון בפרופיל, ולכן הכפתורים מוסתרים. כדי להפעיל: להוסיף מספר בפרופיל של החשבון הזה.`
-            : 'עוד לא הוגדר תומך טכני, ולכן המשתמשים לא רואים כפתורי דיווח. כדי להגדיר: ניהול ← משתמשים ← מנהל ← "הגדרה כתומך טכני".'}
+            : 'עוד לא הוגדר תומך טכני, ולכן המשתמשים לא רואים כפתורי דיווח. כדי להגדיר: לשונית "ניהול" ← משתמשים ← מנהל ← "הגדרה כתומך טכני".'}
         </p>
       </section>
     );
