@@ -2877,20 +2877,63 @@ details.past-activity h3 {
   margin: 0;
 }
 
-.guard-settings {
+.guard-summary {
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
+  margin: -0.4rem 0 0.4rem;
+  margin-inline-start: 1.9rem;
+  padding: 0.7rem 0.8rem;
+  border: 1px solid var(--border);
+  border-radius: 10px;
 }
 
-.guard-settings p {
+.guard-summary p {
   margin: 0;
 }
 
 .guard-time {
   display: flex;
+  flex-direction: row;
   align-items: center;
+  flex-wrap: wrap;
   gap: 0.5rem;
+}
+
+.guard-time input {
+  width: auto;
+}
+
+/* The admin item: a few labelled groups, each separated by a thin line. */
+.admin-section .admin-group {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.5rem;
+  padding: 0.9rem 0;
+  border-top: 1px solid var(--border);
+}
+
+.admin-section .admin-group:first-child {
+  border-top: 0;
+  padding-top: 0.2rem;
+}
+
+.admin-section .admin-group > * {
+  margin: 0;
+}
+
+.admin-section .admin-group > .toggle-row,
+.admin-section .admin-group > .guard-summary,
+.admin-group .guard-summary textarea {
+  align-self: stretch;
+}
+
+.admin-group h4 {
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--muted);
 }
 
 .placeholder-chips {
@@ -2907,4 +2950,9 @@ details.past-activity h3 {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
+}
+
+/* The reminder's details sit under its checkbox, indented to show they belong to it. */
+.admin-section .admin-group > .guard-summary {
+  margin-inline-start: 1.9rem;
 }

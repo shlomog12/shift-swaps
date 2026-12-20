@@ -231,31 +231,43 @@ export function ProfileSheet({
           {admin && (
             <ProfileItem id="admin" title="ניהול" summary={admin.mode ? 'מצב מנהל' : 'מצב משתמש'} {...item('admin')}>
               <section className="profile-section admin-section">
-            {admin.canSwitch && (
-              <>
-                <p className="muted small">
-                  {admin.mode
-                    ? 'כרגע במצב מנהל: לשונית "ניהול", עריכת משמרות ופעולה בשם משתמשים.'
-                    : 'כרגע במצב משתמש: האפליקציה מוצגת כמו לכל משתמש רגיל. ההרשאות שלך נשארות.'}
-                </p>
-                <button className={admin.mode ? undefined : 'primary'} onClick={admin.onToggleMode}>
-                  {admin.mode ? 'מעבר למצב משתמש' : 'מעבר למצב מנהל'}
-                </button>
-              </>
-            )}
-            <AdminNotify />
-            <GuardReminderSettings onOpen={admin.onGuardReminder} />
-            {admin.onActAs && (
-              <>
-                <p className="muted small">
-                  לראות את האפליקציה כפי שהיא נראית בחשבון של מישהו אחר ולפעול בשם החשבון, למשל כשמבקשים עזרה. כל פעולה תירשם
-                  עם השם שלך.
-                </p>
-                <button onClick={admin.onActAs}>
-                  <EyeIcon size={17} /> פעולה בשם משתמש…
-                </button>
-              </>
-            )}
+                {admin.canSwitch && (
+                  <div className="admin-group">
+                    <h4>תצוגה</h4>
+                    <div className="segmented" role="group" aria-label="תצוגה">
+                      <button className={admin.mode ? 'selected' : undefined} aria-pressed={admin.mode}
+                        onClick={() => !admin.mode && admin.onToggleMode()}>
+                        מנהל
+                      </button>
+                      <button className={admin.mode ? undefined : 'selected'} aria-pressed={!admin.mode}
+                        onClick={() => admin.mode && admin.onToggleMode()}>
+                        משתמש רגיל
+                      </button>
+                    </div>
+                    <p className="muted small">
+                      {admin.mode
+                        ? 'לשונית "ניהול", עריכת משמרות ופעולה בשם משתמשים.'
+                        : 'האפליקציה מוצגת כמו לכל משתמש. ההרשאות שלך נשארות.'}
+                    </p>
+                  </div>
+                )}
+                <div className="admin-group">
+                  <h4>התראות אליי</h4>
+                  <p className="muted small">בטלפון (אם ההתראות מופעלות) ובפעמון שבאפליקציה.</p>
+                  <AdminNotify />
+                  <GuardReminderSettings onOpen={admin.onGuardReminder} />
+                </div>
+                {admin.onActAs && (
+                  <div className="admin-group">
+                    <h4>עזרה למשתמש</h4>
+                    <p className="muted small">
+                      לראות את האפליקציה כמו בחשבון של מישהו אחר ולפעול בשמו. כל פעולה נרשמת עם השם שלך.
+                    </p>
+                    <button onClick={admin.onActAs}>
+                      <EyeIcon size={17} /> פעולה בשם משתמש…
+                    </button>
+                  </div>
+                )}
               </section>
             </ProfileItem>
           )}
@@ -344,10 +356,7 @@ function AdminNotify() {
             );
           }}
         />
-        <span>
-          התראה כשמשתמש חדש מחכה לאישור
-          <span className="muted small"> (בטלפון, אם ההתראות מופעלות, ובפעמון)</span>
-        </span>
+        <span>משתמש חדש מחכה לאישור</span>
       </label>
       {error && <p className="error small">{error}</p>}
     </>

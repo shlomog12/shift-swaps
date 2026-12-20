@@ -107,7 +107,10 @@ function GuardMessage({ shift, template }: { shift: Shift; template: string }) {
   );
 }
 
-/** Admin setting: whether to get the daily reminder, at what time, and the message. */
+/**
+ * Admin setting: whether to get the daily reminder (saved at once, like the other notice), and, once on, a short
+ * summary of the time and message that opens an editor.
+ */
 export function GuardReminderSettings({ onOpen }: { onOpen?: () => void }) {
   const saved = useQuery(api.myGuardReminder, []);
   const [draft, setDraft] = useState<GuardReminder | null>(null);
@@ -115,70 +118,88 @@ export function GuardReminderSettings({ onOpen }: { onOpen?: () => void }) {
   const { toast } = useFeedback();
   const textRef = useRef<HTMLTextAreaElement>(null);
 
-  useEffect(() => {
-    if (saved.data) setDraft({ ...saved.data, template: saved.data.template || DEFAULT_TEMPLATE });
-  }, [saved.data]);
+  if (!saved.data) return null;
+  const current: GuardReminder = { ...saved.data, template: saved.data.template || DEFAULT_TEMPLATE };
 
-  if (!saved.data || !draft) return null;
-  const changed =
-    draft.enabled !== saved.data.enabled ||
-    draft.send_time !== saved.data.send_time ||
-    draft.template !== (saved.data.template || DEFAULT_TEMPLATE);
+  const save = (next: GuardReminder, message: string) =>
+    run(
+      () => api.setGuardReminder(next),
+      () => {
+        toast(message);
+        setDraft(null);
+      },
+    );
 
   function insert(key: string) {
+    if (!draft) return;
     const area = textRef.current;
-    const at = area?.selectionStart ?? draft!.template.length;
+    const at = area?.selectionStart ?? draft.template.length;
     const end = area?.selectionEnd ?? at;
-    setDraft({ ...draft!, template: draft!.template.slice(0, at) + key + draft!.template.slice(end) });
+    setDraft({ ...draft, template: draft.template.slice(0, at) + key + draft.template.slice(end) });
     requestAnimationFrame(() => {
       area?.focus();
       area?.setSelectionRange(at + key.length, at + key.length);
     });
   }
 
-  const save = () =>
-    run(
-      () => api.setGuardReminder(draft),
-      () => toast(draft.enabled ? `התזכורת תגיע כל יום ב־${draft.send_time}` : 'התזכורת כובתה'),
-    );
+  const which = (time: string) => (time < '06:00' ? 'על הלילה שכבר התחיל' : 'על הלילה הקרוב');
 
   return (
-    <div className="guard-settings">
+    <>
       <label className="toggle-row">
         <input
           type="checkbox"
-          checked={draft.enabled}
-          onChange={(e) => setDraft({ ...draft, enabled: e.target.checked })}
+          checked={current.enabled}
+          disabled={busy}
+          onChange={(e) => {
+            const on = e.target.checked;
+            save({ ...current, enabled: on }, on ? `התזכורת תגיע כל יום ב־${current.send_time}` : 'התזכורת כובתה');
+          }}
         />
-        <span>
-          תזכורת יומית לשלוח לשומרי הלילה הודעה בוואטסאפ
-          <span className="muted small"> (בטלפון, אם ההתראות מופעלות, ובפעמון)</span>
-        </span>
+        <span>תזכורת לשלוח לשומרי הלילה הודעה בוואטסאפ</span>
       </label>
-      {draft.enabled && (
-        <>
+      {current.enabled && !draft && (
+        <div className="guard-summary">
+          <p>
+            <strong>כל יום ב־{current.send_time}</strong>
+            <span className="muted small"> · {which(current.send_time)}</span>
+          </p>
+          <p className="muted small guard-preview">
+            {fillTemplate(current.template, { name: 'ישראלי', night: reminderNight(), slot: 1 })}
+          </p>
+          <div className="guard-actions">
+            <button type="button" onClick={() => setDraft(current)}>
+              עריכה
+            </button>
+            {onOpen && (
+              <button type="button" onClick={onOpen}>
+                פתיחת המסך עכשיו
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+      {draft && (
+        <div className="guard-summary guard-settings">
           <label className="guard-time">
-            שעה
+            <span>שעה</span>
             <input
               type="time"
               value={draft.send_time}
               onChange={(e) => setDraft({ ...draft, send_time: e.target.value })}
             />
+            {draft.send_time && <span className="muted small">{which(draft.send_time)}</span>}
           </label>
-          <p className="muted small">
-            עד 06:00 התזכורת היא על הלילה שכבר התחיל; משעה 06:00 ואילך, על הלילה הבא.
-          </p>
           <label htmlFor="guard-template">ההודעה</label>
           <textarea
             id="guard-template"
             ref={textRef}
-            rows={4}
+            rows={3}
             maxLength={1000}
             value={draft.template}
             onChange={(e) => setDraft({ ...draft, template: e.target.value })}
           />
-          <p className="muted small">לחיצה מוסיפה למקום הסמן:</p>
-          <div className="placeholder-chips">
+          <div className="placeholder-chips" aria-label="הוספה להודעה">
             {PLACEHOLDERS.map((p) => (
               <button key={p.key} type="button" className="chip" title={p.meaning} onClick={() => insert(p.key)}>
                 {p.key}
@@ -188,19 +209,21 @@ export function GuardReminderSettings({ onOpen }: { onOpen?: () => void }) {
           <p className="muted small guard-preview">
             לדוגמה: {fillTemplate(draft.template, { name: 'ישראלי', night: reminderNight(), slot: 1 })}
           </p>
-        </>
+          <div className="guard-actions">
+            <button
+              className="primary"
+              disabled={busy || !draft.send_time}
+              onClick={() => save(draft, `נשמר. התזכורת תגיע כל יום ב־${draft.send_time}`)}
+            >
+              שמירה
+            </button>
+            <button type="button" disabled={busy} onClick={() => setDraft(null)}>
+              ביטול
+            </button>
+          </div>
+        </div>
       )}
-      <div className="guard-actions">
-        <button className="primary" disabled={busy || !changed || (draft.enabled && !draft.send_time)} onClick={save}>
-          שמירה
-        </button>
-        {onOpen && (
-          <button type="button" onClick={onOpen}>
-            פתיחת המסך עכשיו
-          </button>
-        )}
-      </div>
       {error && <p className="error small">{error}</p>}
-    </div>
+    </>
   );
 }
