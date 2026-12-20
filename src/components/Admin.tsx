@@ -24,6 +24,49 @@ import { SkeletonList } from './Skeleton';
 type AdminTab = 'users' | 'reports' | 'nights' | 'import';
 
 const ADMIN_TAB_KEY = 'admin-tab';
+const USERS_VIEW_KEY = 'admin-users-view';
+
+type UsersView = 'pending' | 'accounts' | 'names';
+
+/**
+ * The users tab: one list at a time (waiting for approval, accounts, roster names), chosen by a row of chips,
+ * instead of all three one under the other. People waiting for approval come first while there are any.
+ */
+function UsersTab({ pending, accounts }: { pending: number; accounts: number }) {
+  const [chosen, setChosen] = useState<UsersView | null>(() => sessionStorage.getItem(USERS_VIEW_KEY) as UsersView | null);
+  const view: UsersView = pending > 0 && (chosen === null || chosen === 'pending') ? 'pending' : chosen === 'names' ? 'names' : 'accounts';
+  const views: [UsersView, string][] = [
+    ...(pending > 0 ? [['pending', `ממתינים (${pending})`] as [UsersView, string]] : []),
+    ['accounts', `חשבונות${accounts ? ` (${accounts})` : ''}`],
+    ['names', 'שמות ברשימה'],
+  ];
+
+  function choose(next: UsersView) {
+    setChosen(next);
+    sessionStorage.setItem(USERS_VIEW_KEY, next);
+  }
+
+  return (
+    <>
+      <div className="filters users-views" role="tablist" aria-label="משתמשים">
+        {views.map(([id, label]) => (
+          <button
+            key={id}
+            role="tab"
+            aria-selected={view === id}
+            className={`chip${view === id ? ' selected' : ''}${id === 'pending' ? ' attention' : ''}`}
+            onClick={() => choose(id)}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      {view === 'pending' && <PendingPanel />}
+      {view === 'accounts' && <UsersPanel />}
+      {view === 'names' && <NamesPanel />}
+    </>
+  );
+}
 
 export function Admin() {
   const [tab, setTab] = useState<AdminTab>(() => (sessionStorage.getItem(ADMIN_TAB_KEY) as AdminTab) || 'users');
@@ -60,13 +103,7 @@ export function Admin() {
         ))}
       </div>
       <div role="tabpanel">
-        {tab === 'users' && (
-          <>
-            <PendingPanel />
-            <UsersPanel />
-            <NamesPanel />
-          </>
-        )}
+        {tab === 'users' && <UsersTab pending={pending} accounts={(users.data ?? []).filter((u) => u.status === 'approved').length} />}
         {tab === 'reports' && (
           <ReportsPanel />
         )}

@@ -2986,3 +2986,16 @@ details.past-activity h3 {
 .setup-marks .off {
   color: var(--muted);
 }
+
+/* Users tab: which list is shown, as a row of chips under the admin tabs. */
+.users-views {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0 0 0.8rem;
+}
+
+.users-views .chip.attention:not(.selected) {
+  border-color: var(--swap-border);
+  font-weight: 700;
+}
