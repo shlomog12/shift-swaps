@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { likelyDuplicates, mergeClashes, nameStats } from './names';
+import { inactiveName, likelyDuplicates, mergeClashes, nameStats } from './names';
 import type { Shift } from './types';
 
 const shift = (night: string, slot: 1 | 2, assignee: string | null, planned: string | null = assignee): Shift => ({
@@ -26,14 +26,23 @@ describe('nameStats', () => {
       '2026-12-14',
     );
     expect(stats).toEqual([
-      { name: 'משה', claimed: true, shifts: 2, upcoming: 0 },
-      { name: 'משה כהן', claimed: false, shifts: 2, upcoming: 1 },
+      { name: 'משה', claimed: true, shifts: 2, upcoming: 0, lastNight: '2026-12-01' },
+      { name: 'משה כהן', claimed: false, shifts: 2, upcoming: 1, lastNight: '2026-12-20' },
     ]);
   });
 });
 
+describe('inactiveName', () => {
+  const stat = (claimed: boolean, upcoming: number) => ({ name: 'א', claimed, shifts: 3, upcoming, lastNight: '2026-10-08' });
+  it('is a name with no shift ahead and no account', () => {
+    expect(inactiveName(stat(false, 0))).toBe(true);
+    expect(inactiveName(stat(false, 2))).toBe(false);
+    expect(inactiveName(stat(true, 0))).toBe(false);
+  });
+});
+
 describe('likelyDuplicates', () => {
-  const stat = (name: string, claimed = false, shifts = 1) => ({ name, claimed, shifts, upcoming: 0 });
+  const stat = (name: string, claimed = false, shifts = 1) => ({ name, claimed, shifts, upcoming: 0, lastNight: null });
 
   it('pairs a name with its longer form, once, merging away the one without an account', () => {
     const pairs = likelyDuplicates([stat('משה', true, 5), stat('משה כהן', false, 9), stat('יוסי')]);

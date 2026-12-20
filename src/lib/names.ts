@@ -13,12 +13,19 @@ export interface NameStat {
   shifts: number;
   /** Of them, from `today` on. */
   upcoming: number;
+  /** The latest night with the name (null without shifts). */
+  lastNight: string | null;
+}
+
+/** A name with no shift ahead and no account: most likely someone who left (kept only by past shifts). */
+export function inactiveName(stat: NameStat): boolean {
+  return !stat.claimed && stat.upcoming === 0;
 }
 
 /** Every roster name with its shifts, alphabetically. */
 export function nameStats(roster: RosterName[], shifts: Shift[], today: string): NameStat[] {
   const stats = new Map<string, NameStat>();
-  for (const r of roster) stats.set(r.name.toLowerCase(), { name: r.name, claimed: r.claimed, shifts: 0, upcoming: 0 });
+  for (const r of roster) stats.set(r.name.toLowerCase(), { name: r.name, claimed: r.claimed, shifts: 0, upcoming: 0, lastNight: null });
   for (const s of shifts) {
     const names = new Set([s.assignee, plannedOf(s)].filter((n): n is string => !!n).map((n) => n.toLowerCase()));
     for (const key of names) {
@@ -26,6 +33,7 @@ export function nameStats(roster: RosterName[], shifts: Shift[], today: string):
       if (!stat) continue;
       stat.shifts++;
       if (s.night >= today) stat.upcoming++;
+      if (!stat.lastNight || s.night > stat.lastNight) stat.lastNight = s.night;
     }
   }
   return [...stats.values()].sort((a, b) => a.name.localeCompare(b.name, 'he'));

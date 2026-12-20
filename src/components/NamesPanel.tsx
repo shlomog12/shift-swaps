@@ -2,10 +2,10 @@ import { useMemo, useState } from 'react';
 import { api } from '../lib/api';
 import { formatDate, israelToday } from '../lib/dates';
 import { useAction, useQuery } from '../lib/hooks';
-import { likelyDuplicates, mergeClashes, nameStats, type NameStat } from '../lib/names';
+import { inactiveName, likelyDuplicates, mergeClashes, nameStats, type NameStat } from '../lib/names';
+import { SETUP_FILTERS, matchesSetup, setupListText, setupOf, type NameSetup, type SetupFilter } from '../lib/nameSetup';
 import { loadAllShifts } from '../lib/queries';
 import { checkName } from '../lib/rosterCheck';
-import { SETUP_FILTERS, matchesSetup, setupListText, setupOf, type NameSetup, type SetupFilter } from '../lib/nameSetup';
 import { useFeedback } from './Feedback';
 import { RosterNameField } from './RosterNameField';
 import { SkeletonList } from './Skeleton';
@@ -13,78 +13,45 @@ import { SkeletonList } from './Skeleton';
 const LIST_ID = 'names-panel-names';
 const shiftsLabel = (n: number) => (n === 1 ? 'משמרת אחת' : `${n} משמרות`);
 
-/**
- * Every name on the roster, also of people who have not signed in yet: rename one everywhere, or merge two
- * names of the same person into one. Names that look alike are offered as likely duplicates.
- */
-export function NamesPanel() {
+/** Every roster name with its shifts and setup, loaded once for the names list and the merge suggestions. */
+export function useNameData() {
   const roster = useQuery(api.rosterNames, []);
   const shifts = useQuery(loadAllShifts, []);
   const details = useQuery(api.adminNameDetails, []);
-  const [filter, setFilter] = useState('');
-  const [setupFilter, setSetupFilter] = useState<SetupFilter>('all');
-  const [editing, setEditing] = useState<{ from: string; to: string } | null>(null);
-  const { busy, error, setError, run } = useAction();
-  const { confirm, toast } = useFeedback();
-
   const stats = useMemo(
     () => (roster.data && shifts.data ? nameStats(roster.data, shifts.data, israelToday()) : []),
     [roster.data, shifts.data],
   );
   const names = useMemo(() => stats.map((s) => s.name), [stats]);
   const duplicates = useMemo(() => likelyDuplicates(stats), [stats]);
-  const term = filter.trim().toLowerCase();
-  // What each name has set up; without the details (before that migration), no marks and no filters.
-  const setups = useMemo(() => {
-    const map = new Map<string, NameSetup>();
-    if (details.data) for (const s of stats) map.set(s.name, setupOf(s.name, s.claimed, details.data));
-    return map;
-  }, [stats, details.data]);
-  const counts = useMemo(
-    () =>
-      Object.fromEntries(
-        SETUP_FILTERS.map((f) => [f.id, stats.filter((s) => setups.has(s.name) && matchesSetup(setups.get(s.name)!, f.id)).length]),
-      ) as Record<SetupFilter, number>,
-    [stats, setups],
-  );
-  const shown = stats.filter(
-    (s) =>
-      (!term || s.name.toLowerCase().includes(term)) &&
-      (setupFilter === 'all' || !setups.has(s.name) || matchesSetup(setups.get(s.name)!, setupFilter)),
-  );
-  const filtered = setupFilter !== 'all' && setups.size > 0;
+  return {
+    stats,
+    names,
+    duplicates,
+    allShifts: shifts.data ?? [],
+    details: details.data,
+    loading: (roster.loading && !roster.data) || (shifts.loading && !shifts.data),
+    error: roster.error ?? shifts.error,
+  };
+}
 
-  async function copyShown() {
-    try {
-      await navigator.clipboard.writeText(setupListText(setupFilter, shown.map((s) => s.name)));
-      toast('הרשימה הועתקה');
-    } catch {
-      toast('לא הצלחנו להעתיק', 'error');
-    }
-  }
-  const loading = (roster.loading && !roster.data) || (shifts.loading && !shifts.data);
+export type NameData = ReturnType<typeof useNameData>;
 
-  function edit(from: string, to = '') {
-    setError(null);
-    setFilter('');
-    setEditing({ from, to });
-    // From a likely duplicate: bring the name's row, where it is edited, into view.
-    requestAnimationFrame(() =>
-      document.querySelector(`[data-name="${CSS.escape(from)}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' }),
-    );
-  }
+/** Renames a roster name everywhere, or merges it into another one, after a confirmation that says what moves. */
+function useRename(data: NameData) {
+  const { busy, error, setError, run } = useAction();
+  const { confirm, toast } = useFeedback();
 
-  async function save() {
-    if (!editing) return;
-    const from = stats.find((s) => s.name === editing.from);
-    const typed = editing.to.trim();
+  async function rename(fromName: string, typedTo: string, onDone?: () => void) {
+    const from = data.stats.find((s) => s.name === fromName);
+    const typed = typedTo.trim();
     if (!from || !typed) return;
-    const check = checkName(typed, names);
+    const check = checkName(typed, data.names);
     // A name on the roster, even typed with other spaces or letter case, is a merge into that name.
-    const target = check.status === 'known' ? stats.find((s) => s.name === check.name) : undefined;
+    const target = check.status === 'known' ? data.stats.find((s) => s.name === check.name) : undefined;
     const to = target?.name ?? typed;
     if (to === from.name) {
-      setEditing(null);
+      onDone?.();
       return;
     }
     const merge = Boolean(target) && to.toLowerCase() !== from.name.toLowerCase();
@@ -92,7 +59,7 @@ export function NamesPanel() {
       setError('לשני השמות יש חשבון באפליקציה, ואי אפשר לאחד שני חשבונות. אפשר לנתק אחד מהם מהשם במשתמשים ומנהלים, ואז לאחד.');
       return;
     }
-    const clashes = merge ? mergeClashes(shifts.data ?? [], from.name, to) : [];
+    const clashes = merge ? mergeClashes(data.allShifts, from.name, to) : [];
     const ok = await confirm({
       title: merge ? `לאחד את "${from.name}" עם "${to}"?` : `לשנות את השם "${from.name}" ל"${to}"?`,
       message: (
@@ -120,9 +87,101 @@ export function NamesPanel() {
       () => api.adminRenameName(from.name, to),
       () => {
         toast(merge ? `אוחד: ${from.name} ← ${to}` : `השם שונה: ${from.name} ← ${to}`);
-        setEditing(null);
+        onDone?.();
       },
     );
+  }
+
+  return { busy, error, setError, rename };
+}
+
+/** Pairs of names that look like the same person, each with a button that merges them (after a confirmation). */
+export function MergeSuggestions({ data }: { data: NameData }) {
+  const { busy, error, rename } = useRename(data);
+  return (
+    <section className="card">
+      <h2>הצעות לאיחוד{data.duplicates.length > 0 ? ` (${data.duplicates.length})` : ''}</h2>
+      <p className="muted small">
+        שמות שנראים כמו אותו אדם (למשל "משה" ו"משה כהן"). איחוד מעביר את כל המשמרות לשם השני, ואפשר לבדוק לפני
+        האישור.
+      </p>
+      {data.error && <p className="error">{data.error}</p>}
+      {data.loading && <SkeletonList rows={2} />}
+      {!data.loading && data.duplicates.length === 0 && <p className="empty">אין כרגע שמות שנראים כפולים.</p>}
+      <ul className="user-list">
+        {data.duplicates.map(([a, b]) => (
+          <li key={`${a.name}\n${b.name}`}>
+            <span className="list-main">
+              <strong>
+                {a.name} ← {b.name}
+              </strong>
+              <span className="small muted">
+                {a.name}: {shiftsLabel(a.shifts)} · {b.name}: {shiftsLabel(b.shifts)}
+              </span>
+            </span>
+            <button className="small" disabled={busy} onClick={() => rename(a.name, b.name)}>
+              איחוד
+            </button>
+          </li>
+        ))}
+      </ul>
+      {error && <p className="error">{error}</p>}
+    </section>
+  );
+}
+
+/**
+ * Every name on the roster, also of people who have not signed in yet, with what each has set up: rename one
+ * everywhere, or merge it into another name. Names with no shift ahead and no account (people who left) wait in
+ * a folded group at the bottom, out of the counts.
+ */
+export function NamesPanel({ data }: { data: NameData }) {
+  const { stats, names, details } = data;
+  const [filter, setFilter] = useState('');
+  const [setupFilter, setSetupFilter] = useState<SetupFilter>('all');
+  const [editing, setEditing] = useState<{ from: string; to: string } | null>(null);
+  const { busy, error, setError, rename } = useRename(data);
+  const { toast } = useFeedback();
+
+  const today = israelToday();
+  const active = useMemo(() => stats.filter((s) => !inactiveName(s)), [stats]);
+  const inactive = useMemo(() => stats.filter((s) => inactiveName(s)), [stats]);
+  // What each name has set up; without the details (before that migration), no marks and no filters.
+  const setups = useMemo(() => {
+    const map = new Map<string, NameSetup>();
+    if (details) for (const s of stats) map.set(s.name, setupOf(s.name, s.claimed, details));
+    return map;
+  }, [stats, details]);
+  const counts = useMemo(
+    () =>
+      Object.fromEntries(
+        SETUP_FILTERS.map((f) => [
+          f.id,
+          active.filter((s) => setups.has(s.name) && matchesSetup(setups.get(s.name)!, f.id)).length,
+        ]),
+      ) as Record<SetupFilter, number>,
+    [active, setups],
+  );
+  const term = filter.trim().toLowerCase();
+  const byTerm = (s: NameStat) => !term || s.name.toLowerCase().includes(term);
+  const shown = active.filter(
+    (s) => byTerm(s) && (setupFilter === 'all' || !setups.has(s.name) || matchesSetup(setups.get(s.name)!, setupFilter)),
+  );
+  const shownInactive = setupFilter === 'all' ? inactive.filter(byTerm) : [];
+  const filtered = setupFilter !== 'all' && setups.size > 0;
+
+  function edit(from: string) {
+    setError(null);
+    setEditing({ from, to: '' });
+  }
+
+  async function copyShown() {
+    try {
+      await navigator.clipboard.writeText(setupListText(setupFilter, shown.map((s) => s.name)));
+      toast('הרשימה הועתקה');
+    } catch {
+      toast('לא הצלחנו להעתיק', 'error');
+    }
   }
 
   function preview(from: NameStat, typed: string): string | null {
@@ -136,43 +195,68 @@ export function NamesPanel() {
     return `שינוי שם: "${from.name}" יהיה "${value}" בכל מקום.`;
   }
 
+  const row = (s: NameStat) => (
+    <li key={s.name} data-name={s.name} className={editing?.from === s.name ? 'names-editing' : undefined}>
+      <span className="list-main">
+        <strong>
+          {s.name}
+          {s.claimed && !setups.has(s.name) && <span className="tag">באפליקציה</span>}
+        </strong>
+        {setups.has(s.name) && <SetupMarks setup={setups.get(s.name)!} />}
+        <span className="small muted">
+          {s.shifts === 0 ? 'אין משמרות' : shiftsLabel(s.shifts)}
+          {s.upcoming > 0 && ` · ${s.upcoming} מהיום והלאה`}
+          {s.upcoming === 0 && s.lastNight && s.lastNight < today && ` · האחרונה ב־${formatDate(s.lastNight)}`}
+        </span>
+        {editing?.from === s.name && (
+          <span className="names-edit">
+            <RosterNameField
+              value={editing.to}
+              onChange={(to) => setEditing({ from: s.name, to })}
+              roster={names}
+              listId={LIST_ID}
+              placeholder="שם חדש, או שם מהרשימה לאיחוד"
+              label={`שם חדש ל${s.name}`}
+              expectNew
+              newNote="שם חדש"
+            />
+            {preview(s, editing.to) && <span className="small">{preview(s, editing.to)}</span>}
+            <span className="row">
+              <button
+                className="primary small"
+                disabled={busy || !editing.to.trim()}
+                onClick={() => rename(editing.from, editing.to, () => setEditing(null))}
+              >
+                שמירה
+              </button>
+              <button className="small" disabled={busy} onClick={() => setEditing(null)}>
+                ביטול
+              </button>
+            </span>
+          </span>
+        )}
+      </span>
+      {editing?.from !== s.name && (
+        <button className="small" disabled={busy} onClick={() => edit(s.name)}>
+          שינוי שם / איחוד
+        </button>
+      )}
+    </li>
+  );
+
   return (
     <section className="card">
-      <h2>שמות ברשימה{stats.length > 0 ? ` (${stats.length})` : ''}</h2>
+      <h2>שמות ברשימה{active.length > 0 ? ` (${active.length})` : ''}</h2>
       <p className="muted small">
-        כל השמות שמופיעים בלוח, גם של מי שעוד לא נכנס לאפליקציה. אפשר לשנות שם בכל מקום, או לאחד שני שמות של אותו
-        אדם (למשל "משה" ו"משה כהן") לשם אחד.
+        כל השמות בלוח, גם של מי שעוד לא נכנס לאפליקציה. אפשר לשנות שם בכל מקום, או לאחד אותו עם שם אחר.
       </p>
-      {(roster.error || shifts.error) && <p className="error">{roster.error ?? shifts.error}</p>}
-      {loading && <SkeletonList rows={3} />}
+      {data.error && <p className="error">{data.error}</p>}
+      {data.loading && <SkeletonList rows={3} />}
       <datalist id={LIST_ID}>
         {names.map((n) => (
           <option key={n} value={n} />
         ))}
       </datalist>
-
-      {duplicates.length > 0 && (
-        <div className="names-duplicates">
-          <h3>אולי אותו אדם</h3>
-          <ul className="user-list">
-            {duplicates.map(([a, b]) => (
-              <li key={`${a.name}\n${b.name}`}>
-                <span className="list-main">
-                  <strong>
-                    {a.name} ← {b.name}
-                  </strong>
-                  <span className="small muted">
-                    {a.name}: {shiftsLabel(a.shifts)} · {b.name}: {shiftsLabel(b.shifts)}
-                  </span>
-                </span>
-                <button className="small" disabled={busy} onClick={() => edit(a.name, b.name)}>
-                  איחוד
-                </button>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
 
       {setups.size > 0 && (
         <div className="setup-filters">
@@ -199,51 +283,20 @@ export function NamesPanel() {
         <input type="search" placeholder="חיפוש שם" value={filter} onChange={(e) => setFilter(e.target.value)} />
       )}
       <ul className="user-list">
-        {shown.map((s) => (
-          <li key={s.name} data-name={s.name} className={editing?.from === s.name ? 'names-editing' : undefined}>
-            <span className="list-main">
-              <strong>
-                {s.name}
-                {s.claimed && !setups.has(s.name) && <span className="tag">באפליקציה</span>}
-              </strong>
-              {setups.has(s.name) && <SetupMarks setup={setups.get(s.name)!} />}
-              <span className="small muted">
-                {s.shifts === 0 ? 'אין משמרות' : shiftsLabel(s.shifts)}
-                {s.upcoming > 0 && ` · ${s.upcoming} מהיום והלאה`}
-              </span>
-              {editing?.from === s.name && (
-                <span className="names-edit">
-                  <RosterNameField
-                    value={editing.to}
-                    onChange={(to) => setEditing({ from: s.name, to })}
-                    roster={names}
-                    listId={LIST_ID}
-                    placeholder="שם חדש, או שם מהרשימה לאיחוד"
-                    label={`שם חדש ל${s.name}`}
-                    expectNew
-                    newNote="שם חדש"
-                  />
-                  {preview(s, editing.to) && <span className="small">{preview(s, editing.to)}</span>}
-                  <span className="row">
-                    <button className="primary small" disabled={busy || !editing.to.trim()} onClick={save}>
-                      שמירה
-                    </button>
-                    <button className="small" disabled={busy} onClick={() => setEditing(null)}>
-                      ביטול
-                    </button>
-                  </span>
-                </span>
-              )}
-            </span>
-            {editing?.from !== s.name && (
-              <button className="small" disabled={busy} onClick={() => edit(s.name)}>
-                שינוי שם / איחוד
-              </button>
-            )}
-          </li>
-        ))}
-        {(term || filtered) && shown.length === 0 && <li className="muted small">לא נמצאו שמות.</li>}
+        {shown.map(row)}
+        {(term || filtered) && shown.length === 0 && shownInactive.length === 0 && (
+          <li className="muted small">לא נמצאו שמות.</li>
+        )}
       </ul>
+      {shownInactive.length > 0 && (
+        <details className="names-inactive" open={Boolean(term) || undefined}>
+          <summary>בלי משמרות קרובות ובלי חשבון ({shownInactive.length})</summary>
+          <p className="muted small">
+            כנראה מי שעזבו. הם נשארים כאן בגלל משמרות שעברו, ויחזרו לרשימה לבד אם ישובצו שוב.
+          </p>
+          <ul className="user-list">{shownInactive.map(row)}</ul>
+        </details>
+      )}
       {error && <p className="error">{error}</p>}
     </section>
   );

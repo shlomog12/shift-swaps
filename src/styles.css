@@ -2999,3 +2999,20 @@ details.past-activity h3 {
   border-color: var(--swap-border);
   font-weight: 700;
 }
+
+/* Names panel: names with no shift ahead and no account, folded at the bottom. */
+.names-inactive {
+  margin-top: 0.8rem;
+  border-top: 1px solid var(--border);
+  padding-top: 0.6rem;
+}
+
+.names-inactive summary {
+  cursor: pointer;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.names-inactive p {
+  margin: 0.4rem 0;
+}
