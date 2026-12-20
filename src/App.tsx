@@ -401,13 +401,17 @@ function Shell({ profile, email }: { profile: Profile; email: string }) {
             setInboxOpen(false);
             setTab('admin');
           }}
-          onOpenReminder={(night) => {
-            setInboxOpen(false);
-            setReminder(night);
-          }}
+          onOpenReminder={
+            profile.is_admin
+              ? (night) => {
+                  setInboxOpen(false);
+                  setReminder(night);
+                }
+              : undefined
+          }
         />
       )}
-      {reminder && <GuardReminderSheet night={reminder} onClose={() => setReminder(null)} />}
+      {reminder && profile.is_admin && <GuardReminderSheet night={reminder} onClose={() => setReminder(null)} />}
       {open && <ShiftSheet key={`${open.night}/${open.slot}`} target={open} onClose={() => setOpen(null)} />}
     </RosterContext.Provider>
     </MeContext.Provider>
