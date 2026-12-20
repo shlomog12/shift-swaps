@@ -771,4 +771,58 @@ select test.expect_error('select test.request(''PATCH'', ''{"sub": "u", "client_
 select test.expect_error('select test.request(''DELETE'', ''{"sub": "u", "client_id": "assistant"}'')', '%oauth_read_only');
 select set_config('request.method', '', false), set_config('request.jwt.claims', '', false);
 
+-- ---- Guard reminders: each admin's own time and message; the notice opens the WhatsApp screen. ----
+set role authenticated;
+select test.as_user('00000000-0000-0000-0000-00000000000c');
+select test.eq((select count(*) from public.my_guard_reminder()), 0::bigint, 'not an admin: no settings');
+select test.expect_error('select public.set_guard_reminder(true, ''20:00'', ''x'')', 'admin_only');
+select test.as_user('00000000-0000-0000-0000-00000000000a');
+select test.eq((select enabled from public.my_guard_reminder()), false, 'off until turned on');
+select test.expect_error('select public.set_guard_reminder(true, ''25:99'', ''x'')', 'invalid_time');
+select public.set_guard_reminder(true, '20:00', 'היי {שם}, שמירה {לילה} {שעות}');
+select test.eq((select send_time from public.my_guard_reminder()), '20:00', 'time saved');
+select test.eq((select template from public.my_guard_reminder()), 'היי {שם}, שמירה {לילה} {שעות}', 'message saved');
+reset role;
+update public.guard_reminders set last_sent_on = null;
+delete from public.notifications;
+-- A night of its own, dated g (today + 40): the evening before it is g - 1.
+insert into public.shifts (night, slot, assignee) values
+  ((select f1 + 30 from test.d), 1, 'שומר א'), ((select f1 + 30 from test.d), 2, 'שומר ב');
+create function test.israel(p_day date, p_time text) returns timestamptz language sql as $$
+  select (p_day + p_time::time) at time zone 'Asia/Jerusalem';
+$$;
+select test.eq(public.queue_guard_reminders(test.israel((select f1 + 29 from test.d), '19:55')), 0, 'not yet');
+select test.eq(public.queue_guard_reminders(test.israel((select f1 + 29 from test.d), '20:02')), 1, 'its time came');
+select test.eq((select url from public.notifications order by id desc limit 1),
+               './?remind=' || to_char((select f1 + 30 from test.d), 'YYYY-MM-DD'), 'opens the reminder screen for that night');
+select test.eq((select body like '%שומר א ו־שומר ב%' from public.notifications order by id desc limit 1), true, 'names the guards');
+select test.eq(public.queue_guard_reminders(test.israel((select f1 + 29 from test.d), '20:07')), 0, 'once a day');
+-- A morning time is about the coming night too; after midnight, about the night under way.
+update public.guard_reminders set send_time = '07:00', last_sent_on = null;
+select test.eq(public.queue_guard_reminders(test.israel((select f1 + 29 from test.d), '07:03')), 1, 'morning reminder');
+select test.eq((select url from public.notifications order by id desc limit 1),
+               './?remind=' || to_char((select f1 + 30 from test.d), 'YYYY-MM-DD'), 'the coming night');
+update public.guard_reminders set send_time = '00:30', last_sent_on = null;
+select test.eq(public.queue_guard_reminders(test.israel((select f1 + 30 from test.d), '00:31')), 1, 'after midnight');
+select test.eq((select url from public.notifications order by id desc limit 1),
+               './?remind=' || to_char((select f1 + 30 from test.d), 'YYYY-MM-DD'), 'the night under way');
+-- Missed by more than an hour (e.g. the job did not run): skipped rather than late.
+update public.guard_reminders set send_time = '20:00', last_sent_on = null;
+select test.eq(public.queue_guard_reminders(test.israel((select f1 + 29 from test.d), '21:10')), 0, 'too late');
+-- No shifts that night: nothing to send.
+update public.guard_reminders set last_sent_on = null;
+select test.eq(public.queue_guard_reminders(test.israel((select f1 + 35 from test.d), '20:01')), 0, 'no guards');
+-- Turned off, or no longer an admin: nothing.
+update public.guard_reminders set enabled = false, last_sent_on = null;
+select test.eq(public.queue_guard_reminders(test.israel((select f1 + 29 from test.d), '20:01')), 0, 'turned off');
+-- Saving a time already past today waits for tomorrow.
+set role authenticated;
+select test.as_user('00000000-0000-0000-0000-00000000000a');
+select public.set_guard_reminder(true, '00:00', '');
+reset role;
+select test.eq((select last_sent_on from public.guard_reminders),
+               (now() at time zone 'Asia/Jerusalem')::date, 'a past time starts tomorrow');
+delete from public.guard_reminders;
+delete from public.shifts where night = (select f1 + 30 from test.d);
+
 \echo 'All rule tests passed.'

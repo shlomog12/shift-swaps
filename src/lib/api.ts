@@ -30,6 +30,8 @@ const ERROR_MESSAGES: Record<string, string> = {
   note_too_long: 'ההערה ארוכה מדי (עד 300 תווים).',
   stale_offer: 'המשמרת השתנתה מאז ההתנדבות, ולכן אי אפשר לאשר אותה.',
   admin_only: 'הפעולה הזאת זמינה רק למנהלים.',
+  invalid_time: 'השעה לא תקינה.',
+  template_too_long: 'ההודעה ארוכה מדי (עד 1000 תווים).',
   name_has_account: 'לשם הזה כבר יש חשבון באפליקציה.',
   support_must_be_admin: 'רק מנהל יכול להיות התומך הטכני.',
   not_approved: 'החשבון שלך עדיין לא אושר על ידי מנהל.',
@@ -72,6 +74,13 @@ const shiftArgs = (night: string, slot: Slot) => ({ p_night: night, p_slot: slot
 const noteArg = (note?: string) => (note?.trim() ? { p_note: note.trim() } : {});
 /** Sent only with an amount, so calls also work before the paid-swaps migration is applied. */
 const priceArg = (price?: number | null) => (price ? { p_price: price } : {});
+
+export interface GuardReminder {
+  enabled: boolean;
+  /** "HH:MM", Israel time. */
+  send_time: string;
+  template: string;
+}
 
 export const api = {
   rosterNames: () => call<RosterName[]>('roster_names'),
@@ -173,6 +182,11 @@ export const api = {
   myAdminNotify: () =>
     call<{ new_users: boolean }[]>('my_admin_notify').then((rows) => rows[0] ?? null, () => null),
   setAdminNotify: (newUsers: boolean) => call('set_admin_notify', { p_new_users: newUsers }),
+  // This admin's own WhatsApp reminder for the night's guards; null before that migration (hidden then).
+  myGuardReminder: () =>
+    call<GuardReminder[]>('my_guard_reminder').then((rows) => rows[0] ?? null, () => null),
+  setGuardReminder: (r: GuardReminder) =>
+    call('set_guard_reminder', { p_enabled: r.enabled, p_send_time: r.send_time, p_template: r.template }),
   memberPhones: () => call<{ name: string; phone: string }[]>('member_phones').catch(() => []),
   adminContacts: () => call<AdminContact[]>('admin_contacts'),
   myCalendarToken: () => call<string>('my_calendar_token'),

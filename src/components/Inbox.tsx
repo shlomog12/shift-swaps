@@ -3,6 +3,7 @@ import { api } from '../lib/api';
 import { formatShortDate, slotTime, timeAgo } from '../lib/dates';
 import { useFocusTrap } from '../lib/focusTrap';
 import { useMe, useQuery, useRefresh } from '../lib/hooks';
+import { reminderOfUrl } from '../lib/guardReminder';
 import { shiftOfNotice } from '../lib/share';
 import type { AppNotification } from '../lib/types';
 import { BellIcon } from './Icons';
@@ -46,11 +47,14 @@ export function InboxSheet({
   items,
   onClose,
   onOpenAdmin,
+  onOpenReminder,
 }: {
   items: AppNotification[] | undefined;
   onClose: () => void;
   /** For a notice about the admin tab (a new user waiting for approval). */
   onOpenAdmin?: () => void;
+  /** Opens the WhatsApp reminder screen for a night (an admin's daily reminder notice). */
+  onOpenReminder?: (night: string) => void;
 }) {
   const me = useMe();
   const { refresh } = useRefresh();
@@ -104,7 +108,12 @@ export function InboxSheet({
         <ul className="inbox-list">
           {shown.map((n) => {
             const shift = shiftOfNotice(n);
-            const toAdmin = !shift && /[?&]tab=admin\b/.test(n.url ?? '') ? onOpenAdmin : undefined;
+            const reminder = reminderOfUrl(n.url);
+            const toAdmin = !shift && /[?&]tab=admin\b/.test(n.url ?? '')
+              ? onOpenAdmin
+              : reminder && onOpenReminder
+                ? () => onOpenReminder(reminder)
+                : undefined;
             // Two short lines: what happened, then which shift and when. The full text only without a shift.
             const content = (
               <>

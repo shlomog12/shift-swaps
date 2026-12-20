@@ -2824,3 +2824,87 @@ details.past-activity h3 {
   padding: 0.45rem 0;
   border-bottom: 1px solid var(--border);
 }
+
+/* The WhatsApp reminder to the night's guards (admins). */
+.guard-night {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+  text-align: center;
+}
+
+.guard-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.guard-item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  padding: 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.guard-head {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+
+.guard-opened {
+  margin-inline-start: auto;
+  color: var(--ok, #1a7f37);
+  font-weight: 600;
+}
+
+.guard-item textarea,
+.guard-settings textarea {
+  width: 100%;
+  resize: vertical;
+  font: inherit;
+  line-height: 1.45;
+}
+
+.guard-item p {
+  margin: 0;
+}
+
+.guard-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.guard-settings p {
+  margin: 0;
+}
+
+.guard-time {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.placeholder-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.guard-preview {
+  white-space: pre-wrap;
+}
+
+.guard-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}

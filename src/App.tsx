@@ -13,6 +13,8 @@ import { OAuthConsent } from './components/OAuthConsent';
 import { ProfileSheet } from './components/Profile';
 import { CalendarIcon, HistoryIcon, SettingsIcon, SwapIcon, UserIcon } from './components/Icons';
 import { InboxButton, InboxSheet, useInbox } from './components/Inbox';
+import { GuardReminderSheet } from './components/GuardReminder';
+import { reminderNight, takeReminderFromUrl } from './lib/guardReminder';
 import { PeopleShiftsSheet } from './components/PersonShifts';
 import { RosterShareButton } from './components/RosterShare';
 import { ShiftSheet } from './components/ShiftSheet';
@@ -118,6 +120,8 @@ function Shell({ profile, email }: { profile: Profile; email: string }) {
   const [open, setOpen] = useState<ShiftKey | null>(readSharedShift);
   const [profileOpen, setProfileOpen] = useState(false);
   const [inboxOpen, setInboxOpen] = useState(false);
+  // An admin's daily reminder notice opens the WhatsApp messages for that night's guards.
+  const [reminder, setReminder] = useState<string | null>(() => (profile.is_admin ? takeReminderFromUrl() : null));
   // The welcome checklist: once for each user with a roster name (also reopened from the profile).
   const [welcome, setWelcome] = useState(() => Boolean(profile.display_name) && !welcomeDone());
   // "Whose shifts?": the picker, then that person's upcoming shifts.
@@ -365,6 +369,10 @@ function Shell({ profile, email }: { profile: Profile; email: string }) {
                   mode: isAdmin,
                   canSwitch: !system,
                   onToggleMode: toggleAdminMode,
+                  onGuardReminder: () => {
+                    setProfileOpen(false);
+                    setReminder(reminderNight());
+                  },
                   onActAs: isAdmin
                     ? () => {
                         setProfileOpen(false);
@@ -393,8 +401,13 @@ function Shell({ profile, email }: { profile: Profile; email: string }) {
             setInboxOpen(false);
             setTab('admin');
           }}
+          onOpenReminder={(night) => {
+            setInboxOpen(false);
+            setReminder(night);
+          }}
         />
       )}
+      {reminder && <GuardReminderSheet night={reminder} onClose={() => setReminder(null)} />}
       {open && <ShiftSheet key={`${open.night}/${open.slot}`} target={open} onClose={() => setOpen(null)} />}
     </RosterContext.Provider>
     </MeContext.Provider>

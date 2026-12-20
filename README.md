@@ -122,6 +122,14 @@ user ("when is my next shift?", "who wants a swap this week?"). It only reads, w
 3. In the assistant, add a custom connector with the address
    `https://<project-ref>.supabase.co/functions/v1/mcp` and sign in with the app's account.
 
+### 9. WhatsApp reminder to the night's guards (admins)
+
+Apply `supabase/migrations/20261226000000_guard_reminders.sql`. It schedules `queue_guard_reminders()` with
+pg_cron every 5 minutes. Each admin turns the reminder on under Profile → ניהול, with their own time and message.
+At that time they get a notice (a phone notification if enabled, and always in the in-app inbox) that opens a
+screen with the night's two guards and the message for each, ready to edit; a button opens a WhatsApp chat with
+the guard. Nothing is sent without the admin.
+
 ### Exporting the roster
 
 **ניהול → ייבוא/ייצוא → ייצוא ל־CSV** downloads any date range as a CSV file (date, night, first shift,

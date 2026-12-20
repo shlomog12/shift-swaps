@@ -18,6 +18,7 @@ import { setShareOffersEnabled, shareOffersEnabled, useFeedback } from './Feedba
 import { WhatsAppButton, inviteText } from './SwapRequests';
 import { bugReportText, deviceLine, featureRequestText } from '../lib/feedback';
 import { api } from '../lib/api';
+import { GuardReminderSettings } from './GuardReminder';
 
 /** Admin controls shown in the profile: the admin/user mode switch and acting as a user. */
 export interface ProfileAdmin {
@@ -28,6 +29,8 @@ export interface ProfileAdmin {
   onToggleMode: () => void;
   /** Only in admin mode. */
   onActAs?: () => void;
+  /** Opens the WhatsApp reminder screen for the night's guards. */
+  onGuardReminder?: () => void;
 }
 
 /** The signed-in user's details and personal settings, opened from the name in the top bar. */
@@ -241,6 +244,7 @@ export function ProfileSheet({
               </>
             )}
             <AdminNotify />
+            <GuardReminderSettings onOpen={admin.onGuardReminder} />
             {admin.onActAs && (
               <>
                 <p className="muted small">
