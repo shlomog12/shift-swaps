@@ -5,6 +5,7 @@ import { useAction, useQuery } from '../lib/hooks';
 import { likelyDuplicates, mergeClashes, nameStats, type NameStat } from '../lib/names';
 import { loadAllShifts } from '../lib/queries';
 import { checkName } from '../lib/rosterCheck';
+import { SETUP_FILTERS, matchesSetup, setupListText, setupOf, type NameSetup, type SetupFilter } from '../lib/nameSetup';
 import { useFeedback } from './Feedback';
 import { RosterNameField } from './RosterNameField';
 import { SkeletonList } from './Skeleton';
@@ -19,7 +20,9 @@ const shiftsLabel = (n: number) => (n === 1 ? 'משמרת אחת' : `${n} משמ
 export function NamesPanel() {
   const roster = useQuery(api.rosterNames, []);
   const shifts = useQuery(loadAllShifts, []);
+  const details = useQuery(api.adminNameDetails, []);
   const [filter, setFilter] = useState('');
+  const [setupFilter, setSetupFilter] = useState<SetupFilter>('all');
   const [editing, setEditing] = useState<{ from: string; to: string } | null>(null);
   const { busy, error, setError, run } = useAction();
   const { confirm, toast } = useFeedback();
@@ -31,7 +34,34 @@ export function NamesPanel() {
   const names = useMemo(() => stats.map((s) => s.name), [stats]);
   const duplicates = useMemo(() => likelyDuplicates(stats), [stats]);
   const term = filter.trim().toLowerCase();
-  const shown = term ? stats.filter((s) => s.name.toLowerCase().includes(term)) : stats;
+  // What each name has set up; without the details (before that migration), no marks and no filters.
+  const setups = useMemo(() => {
+    const map = new Map<string, NameSetup>();
+    if (details.data) for (const s of stats) map.set(s.name, setupOf(s.name, s.claimed, details.data));
+    return map;
+  }, [stats, details.data]);
+  const counts = useMemo(
+    () =>
+      Object.fromEntries(
+        SETUP_FILTERS.map((f) => [f.id, stats.filter((s) => setups.has(s.name) && matchesSetup(setups.get(s.name)!, f.id)).length]),
+      ) as Record<SetupFilter, number>,
+    [stats, setups],
+  );
+  const shown = stats.filter(
+    (s) =>
+      (!term || s.name.toLowerCase().includes(term)) &&
+      (setupFilter === 'all' || !setups.has(s.name) || matchesSetup(setups.get(s.name)!, setupFilter)),
+  );
+  const filtered = setupFilter !== 'all' && setups.size > 0;
+
+  async function copyShown() {
+    try {
+      await navigator.clipboard.writeText(setupListText(setupFilter, shown.map((s) => s.name)));
+      toast('הרשימה הועתקה');
+    } catch {
+      toast('לא הצלחנו להעתיק', 'error');
+    }
+  }
   const loading = (roster.loading && !roster.data) || (shifts.loading && !shifts.data);
 
   function edit(from: string, to = '') {
@@ -144,6 +174,27 @@ export function NamesPanel() {
         </div>
       )}
 
+      {setups.size > 0 && (
+        <div className="setup-filters">
+          <div className="filters" role="group" aria-label="סינון לפי מה שחסר">
+            {SETUP_FILTERS.map((f) => (
+              <button
+                key={f.id}
+                className={`chip${setupFilter === f.id ? ' selected' : ''}`}
+                aria-pressed={setupFilter === f.id}
+                onClick={() => setSetupFilter(f.id)}
+              >
+                {f.label} ({counts[f.id] ?? 0})
+              </button>
+            ))}
+          </div>
+          {filtered && shown.length > 0 && (
+            <button className="small" onClick={copyShown}>
+              העתקת הרשימה
+            </button>
+          )}
+        </div>
+      )}
       {stats.length > 8 && (
         <input type="search" placeholder="חיפוש שם" value={filter} onChange={(e) => setFilter(e.target.value)} />
       )}
@@ -153,8 +204,9 @@ export function NamesPanel() {
             <span className="list-main">
               <strong>
                 {s.name}
-                {s.claimed && <span className="tag">באפליקציה</span>}
+                {s.claimed && !setups.has(s.name) && <span className="tag">באפליקציה</span>}
               </strong>
+              {setups.has(s.name) && <SetupMarks setup={setups.get(s.name)!} />}
               <span className="small muted">
                 {s.shifts === 0 ? 'אין משמרות' : shiftsLabel(s.shifts)}
                 {s.upcoming > 0 && ` · ${s.upcoming} מהיום והלאה`}
@@ -190,9 +242,27 @@ export function NamesPanel() {
             )}
           </li>
         ))}
-        {term && shown.length === 0 && <li className="muted small">לא נמצאו שמות.</li>}
+        {(term || filtered) && shown.length === 0 && <li className="muted small">לא נמצאו שמות.</li>}
       </ul>
       {error && <p className="error">{error}</p>}
     </section>
+  );
+}
+
+/** "✓ חשבון · ✓ טלפון · ✗ התראות": what the name has set up, at a glance. */
+function SetupMarks({ setup }: { setup: NameSetup }) {
+  const marks: [boolean, string][] = [
+    [setup.account, 'חשבון'],
+    [setup.phone, 'טלפון'],
+    [setup.push, 'התראות'],
+  ];
+  return (
+    <span className="setup-marks small">
+      {marks.map(([on, label]) => (
+        <span key={label} className={on ? 'on' : 'off'}>
+          {on ? '✓' : '✗'} {label}
+        </span>
+      ))}
+    </span>
   );
 }

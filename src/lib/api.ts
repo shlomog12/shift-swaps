@@ -187,6 +187,9 @@ export const api = {
     call<GuardReminder[]>('my_guard_reminder').then((rows) => rows[0] ?? null, () => null),
   setGuardReminder: (r: GuardReminder) =>
     call('set_guard_reminder', { p_enabled: r.enabled, p_send_time: r.send_time, p_template: r.template }),
+  // Per roster name with an account: has a phone, has phone notifications. Null before that migration.
+  adminNameDetails: () =>
+    call<{ name: string; has_phone: boolean; has_push: boolean }[]>('admin_name_details').catch(() => null),
   memberPhones: () => call<{ name: string; phone: string }[]>('member_phones').catch(() => []),
   adminContacts: () => call<AdminContact[]>('admin_contacts'),
   myCalendarToken: () => call<string>('my_calendar_token'),

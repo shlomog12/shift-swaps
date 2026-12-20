@@ -2861,7 +2861,7 @@ details.past-activity h3 {
 
 .guard-opened {
   margin-inline-start: auto;
-  color: var(--ok, #1a7f37);
+  color: var(--success);
   font-weight: 600;
 }
 
@@ -2955,4 +2955,34 @@ details.past-activity h3 {
 /* The reminder's details sit under its checkbox, indented to show they belong to it. */
 .admin-section .admin-group > .guard-summary {
   margin-inline-start: 1.9rem;
+}
+
+/* Names panel: what each name has set up, and filters by what is missing. */
+.setup-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.6rem;
+}
+
+.setup-filters .filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.setup-marks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+}
+
+.setup-marks .on {
+  color: var(--success);
+}
+
+.setup-marks .off {
+  color: var(--muted);
 }

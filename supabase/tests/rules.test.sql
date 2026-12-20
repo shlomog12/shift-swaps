@@ -825,4 +825,13 @@ select test.eq((select last_sent_on from public.guard_reminders),
 delete from public.guard_reminders;
 delete from public.shifts where night = (select f1 + 30 from test.d);
 
+-- ---- Names panel details: admins only, yes/no per name. ----
+set role authenticated;
+select test.as_user('00000000-0000-0000-0000-00000000000c');
+select test.expect_error('select public.admin_name_details()', 'admin_only');
+select test.as_user('00000000-0000-0000-0000-00000000000a');
+select test.eq((select count(*) > 0 from public.admin_name_details()), true, 'admin sees the names');
+select test.eq((select count(*) from public.admin_name_details() where name is null), 0::bigint, 'only named accounts');
+reset role;
+
 \echo 'All rule tests passed.'

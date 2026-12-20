@@ -1,0 +1,34 @@
+import { describe, expect, it } from 'vitest';
+import { matchesSetup, setupListText, setupOf } from './nameSetup';
+
+const details = [
+  { name: 'כהן', has_phone: true, has_push: false },
+  { name: 'Levi', has_phone: false, has_push: false },
+];
+
+describe('setupOf', () => {
+  it('reads the details of a claimed name, ignoring letter case', () => {
+    expect(setupOf('כהן', true, details)).toEqual({ account: true, phone: true, push: false });
+    expect(setupOf('levi', true, details)).toEqual({ account: true, phone: false, push: false });
+  });
+
+  it('has nothing for a name nobody claimed', () => {
+    expect(setupOf('כהן', false, details)).toEqual({ account: false, phone: false, push: false });
+  });
+});
+
+describe('matchesSetup', () => {
+  const s = { account: true, phone: true, push: false };
+  it('filters by what is missing', () => {
+    expect(matchesSetup(s, 'all')).toBe(true);
+    expect(matchesSetup(s, 'no-account')).toBe(false);
+    expect(matchesSetup(s, 'no-phone')).toBe(false);
+    expect(matchesSetup(s, 'no-push')).toBe(true);
+  });
+});
+
+describe('setupListText', () => {
+  it('titles the list with the filter and count', () => {
+    expect(setupListText('no-phone', ['א', 'ב'])).toBe('בלי טלפון (2):\nא\nב');
+  });
+});
