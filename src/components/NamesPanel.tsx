@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { api } from '../lib/api';
 import { formatDate, israelToday } from '../lib/dates';
 import { useAction, useQuery } from '../lib/hooks';
-import { inactiveName, likelyDuplicates, mergeClashes, nameStats, type NameStat } from '../lib/names';
+import { inactiveName, mergeClashes, nameStats, type NameStat } from '../lib/names';
 import { SETUP_FILTERS, matchesSetup, setupListText, setupOf, type NameSetup, type SetupFilter } from '../lib/nameSetup';
 import { loadAllShifts } from '../lib/queries';
 import { checkName } from '../lib/rosterCheck';
@@ -13,7 +13,7 @@ import { SkeletonList } from './Skeleton';
 const LIST_ID = 'names-panel-names';
 const shiftsLabel = (n: number) => (n === 1 ? 'משמרת אחת' : `${n} משמרות`);
 
-/** Every roster name with its shifts and setup, loaded once for the names list and the merge suggestions. */
+/** Every roster name with its shifts and setup. */
 export function useNameData() {
   const roster = useQuery(api.rosterNames, []);
   const shifts = useQuery(loadAllShifts, []);
@@ -23,11 +23,9 @@ export function useNameData() {
     [roster.data, shifts.data],
   );
   const names = useMemo(() => stats.map((s) => s.name), [stats]);
-  const duplicates = useMemo(() => likelyDuplicates(stats), [stats]);
   return {
     stats,
     names,
-    duplicates,
     allShifts: shifts.data ?? [],
     details: details.data,
     loading: (roster.loading && !roster.data) || (shifts.loading && !shifts.data),
@@ -93,41 +91,6 @@ function useRename(data: NameData) {
   }
 
   return { busy, error, setError, rename };
-}
-
-/** Pairs of names that look like the same person, each with a button that merges them (after a confirmation). */
-export function MergeSuggestions({ data }: { data: NameData }) {
-  const { busy, error, rename } = useRename(data);
-  return (
-    <section className="card">
-      <h2>הצעות לאיחוד{data.duplicates.length > 0 ? ` (${data.duplicates.length})` : ''}</h2>
-      <p className="muted small">
-        שמות שנראים כמו אותו אדם (למשל "משה" ו"משה כהן"). איחוד מעביר את כל המשמרות לשם השני, ואפשר לבדוק לפני
-        האישור.
-      </p>
-      {data.error && <p className="error">{data.error}</p>}
-      {data.loading && <SkeletonList rows={2} />}
-      {!data.loading && data.duplicates.length === 0 && <p className="empty">אין כרגע שמות שנראים כפולים.</p>}
-      <ul className="user-list">
-        {data.duplicates.map(([a, b]) => (
-          <li key={`${a.name}\n${b.name}`}>
-            <span className="list-main">
-              <strong>
-                {a.name} ← {b.name}
-              </strong>
-              <span className="small muted">
-                {a.name}: {shiftsLabel(a.shifts)} · {b.name}: {shiftsLabel(b.shifts)}
-              </span>
-            </span>
-            <button className="small" disabled={busy} onClick={() => rename(a.name, b.name)}>
-              איחוד
-            </button>
-          </li>
-        ))}
-      </ul>
-      {error && <p className="error">{error}</p>}
-    </section>
-  );
 }
 
 /**

@@ -13,7 +13,7 @@ import { AdminNamePicker } from './AdminNamePicker';
 import { DateField } from './DateField';
 import { MoreIcon } from './Icons';
 import { MoreMenu } from './MoreMenu';
-import { MergeSuggestions, NamesPanel, useNameData } from './NamesPanel';
+import { NamesPanel, useNameData } from './NamesPanel';
 import { ContinuationPanel } from './ContinuationPanel';
 import { ExportPanel } from './ExportPanel';
 import { PlanPanel } from './PlanPanel';
@@ -26,29 +26,25 @@ type AdminTab = 'users' | 'reports' | 'nights' | 'import';
 const ADMIN_TAB_KEY = 'admin-tab';
 const USERS_VIEW_KEY = 'admin-users-view';
 
-type UsersView = 'pending' | 'accounts' | 'names' | 'merge';
+type UsersView = 'pending' | 'accounts' | 'names';
 
 /**
  * The users tab: one list at a time (waiting for approval, accounts, roster names), chosen by a row of chips,
  * instead of all three one under the other. People waiting for approval come first while there are any.
  */
+/** The roster names list, loading its data only while shown. */
+function NamesView() {
+  return <NamesPanel data={useNameData()} />;
+}
+
 function UsersTab({ pending, accounts }: { pending: number; accounts: number }) {
   const [chosen, setChosen] = useState<UsersView | null>(() => sessionStorage.getItem(USERS_VIEW_KEY) as UsersView | null);
-  const names = useNameData();
-  const merges = names.duplicates.length;
   const view: UsersView =
-    pending > 0 && (chosen === null || chosen === 'pending')
-      ? 'pending'
-      : chosen === 'names' || (chosen === 'merge' && merges > 0)
-        ? chosen
-        : chosen === 'merge' && names.loading
-          ? 'merge'
-          : 'accounts';
+    pending > 0 && (chosen === null || chosen === 'pending') ? 'pending' : chosen === 'names' ? 'names' : 'accounts';
   const views: [UsersView, string][] = [
     ...(pending > 0 ? [['pending', `ממתינים (${pending})`] as [UsersView, string]] : []),
     ['accounts', `חשבונות${accounts ? ` (${accounts})` : ''}`],
     ['names', 'שמות ברשימה'],
-    ...(merges > 0 ? [['merge', `הצעות לאיחוד (${merges})`] as [UsersView, string]] : []),
   ];
 
   function choose(next: UsersView) {
@@ -73,8 +69,7 @@ function UsersTab({ pending, accounts }: { pending: number; accounts: number }) 
       </div>
       {view === 'pending' && <PendingPanel />}
       {view === 'accounts' && <UsersPanel />}
-      {view === 'names' && <NamesPanel data={names} />}
-      {view === 'merge' && <MergeSuggestions data={names} />}
+      {view === 'names' && <NamesView />}
     </>
   );
 }
