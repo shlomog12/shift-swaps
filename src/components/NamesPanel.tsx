@@ -26,7 +26,6 @@ export function useNameData() {
   const roster = useQuery(api.rosterNames, []);
   const shifts = useQuery(loadAllShifts, []);
   const details = useQuery(api.adminNameDetails, []);
-  const namePhones = useQuery(api.adminNamePhones, []);
   const stats = useMemo(
     () => (roster.data && shifts.data ? nameStats(roster.data, shifts.data, israelToday()) : []),
     [roster.data, shifts.data],
@@ -37,7 +36,6 @@ export function useNameData() {
     names,
     allShifts: shifts.data ?? [],
     details: details.data,
-    namePhones: namePhones.data,
     loading: (roster.loading && !roster.data) || (shifts.loading && !shifts.data),
     error: roster.error ?? shifts.error,
   };
@@ -109,7 +107,7 @@ function useRename(data: NameData) {
  * a folded group at the bottom, out of the counts.
  */
 export function NamesPanel({ data }: { data: NameData }) {
-  const { stats, names, details, namePhones } = data;
+  const { stats, names, details } = data;
   const [filter, setFilter] = useState('');
   const [setupFilter, setSetupFilter] = useState<SetupFilter>('all');
   const [editing, setEditing] = useState<{ from: string; to: string } | null>(null);
@@ -124,12 +122,14 @@ export function NamesPanel({ data }: { data: NameData }) {
   // What each name has set up; without the details (before that migration), no marks and no filters.
   const setups = useMemo(() => {
     const map = new Map<string, NameSetup>();
-    if (details) for (const s of stats) map.set(s.name, setupOf(s.name, s.claimed, details, namePhones ?? []));
+    if (details) for (const s of stats) map.set(s.name, setupOf(s.name, s.claimed, details));
     return map;
-  }, [stats, details, namePhones]);
-  const addedPhone = (name: string) => namePhones?.find((p) => sameName(p.name, name))?.phone ?? null;
-  // The account's own phone, set by its owner: then there is nothing for an admin to add.
-  const ownPhone = (name: string) => Boolean(details?.find((d) => sameName(d.name, name))?.has_phone);
+  }, [stats, details]);
+  // The phone an admin added for a name without an account (it moves into the account once there is one).
+  const addedPhone = (name: string) => details?.find((d) => sameName(d.name, name))?.added_phone ?? null;
+  // The account has a phone: its owner manages it in the profile.
+  const ownPhone = (name: string) =>
+    Boolean(details?.find((d) => sameName(d.name, name) && !d.added_phone)?.has_phone);
   const counts = useMemo(
     () =>
       Object.fromEntries(
@@ -231,8 +231,8 @@ export function NamesPanel({ data }: { data: NameData }) {
             />
             <span className="small muted">
               {s.claimed
-                ? 'ישמש להודעות וואטסאפ עד שבעל החשבון יוסיף טלפון בעצמו.'
-                : 'ישמש להודעות וואטסאפ אליו, גם לפני שהתחבר לאפליקציה.'}
+                ? 'יישמר בחשבון שלו, והוא יוכל לשנות אותו בפרופיל.'
+                : 'ישמש להודעות וואטסאפ אליו כבר עכשיו, ויעבור לחשבון שלו כשיתחבר.'}
             </span>
             {phoneAction.error && <span className="error small">{phoneAction.error}</span>}
             <span className="row">
@@ -284,7 +284,7 @@ export function NamesPanel({ data }: { data: NameData }) {
       </span>
       {editing?.from !== s.name && phoneEdit?.name !== s.name && (
         <span className="names-actions">
-          {namePhones !== null && namePhones !== undefined && !ownPhone(s.name) && (
+          {details && !ownPhone(s.name) && (
             <button className="small" disabled={busy || phoneAction.busy} onClick={() => editPhone(s.name)}>
               {addedPhone(s.name) ? 'עריכת טלפון' : 'הוספת טלפון'}
             </button>

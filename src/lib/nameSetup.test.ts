@@ -12,9 +12,9 @@ describe('setupOf', () => {
     expect(setupOf('levi', true, details)).toEqual({ account: true, phone: false, push: false });
   });
 
-  it('counts a phone an admin added for the name, also without an account', () => {
-    expect(setupOf('דהן', false, details, [{ name: 'דהן' }])).toEqual({ account: false, phone: true, push: false });
-    expect(setupOf('levi', true, details, [{ name: 'Levi' }]).phone).toBe(true);
+  it('counts a phone an admin added for a name without an account', () => {
+    const added = [...details, { name: 'דהן', has_phone: true, has_push: false, added_phone: '972521112233' }];
+    expect(setupOf('דהן', false, added)).toEqual({ account: false, phone: true, push: false });
   });
 
   it('has nothing for a name nobody claimed', () => {

@@ -835,35 +835,49 @@ select test.eq((select count(*) from public.admin_name_details() where name is n
 reset role;
 
 -- ---- Phones for names without an account: admins set them, members get them for WhatsApp. ----
+reset role;
+select display_name as a_name from public.profiles where id = '00000000-0000-0000-0000-00000000000a' \gset
+select display_name as c_name from public.profiles where id = '00000000-0000-0000-0000-00000000000c' \gset
 set role authenticated;
 select test.as_user('00000000-0000-0000-0000-00000000000c');
 select test.expect_error('select public.admin_set_name_phone(''עוד לא נרשם'', ''0521112233'')', 'admin_only');
-select test.expect_error('select * from public.admin_name_phones()', 'admin_only');
 select test.expect_error('select * from public.name_phones', 'permission denied');
 select test.as_user('00000000-0000-0000-0000-00000000000a');
 select test.expect_error('select public.admin_set_name_phone(''עוד לא נרשם'', ''123'')', 'invalid_phone');
 select test.eq(public.admin_set_name_phone('עוד לא נרשם', '052-111-2233'), '972521112233', 'stored in international form');
 select test.eq(public.admin_set_name_phone('עוד לא נרשם', '+972 52 111 2244'), '972521112244', 'set again replaces it');
-select test.eq((select count(*) from public.admin_name_phones()), 1::bigint, 'one number per name');
+select test.eq((select added_phone from public.admin_name_details() where name = 'עוד לא נרשם'), '972521112244',
+               'the names panel shows the number waiting for the name');
+select test.eq((select count(*) from public.admin_name_details() where name = 'עוד לא נרשם'), 1::bigint, 'once');
 select test.as_user('00000000-0000-0000-0000-00000000000c');
 select test.eq((select phone from public.member_phones() where name = 'עוד לא נרשם'), '972521112244',
                'members get the number for WhatsApp');
+-- A name with an account: the number goes into the account.
 select test.as_user('00000000-0000-0000-0000-00000000000a');
-reset role;
-select display_name as a_name from public.profiles where id = '00000000-0000-0000-0000-00000000000a' \gset
-select test.eq((select phone is not null from public.profiles where display_name = :'a_name'), true, 'A has a phone');
-set role authenticated;
-select test.as_user('00000000-0000-0000-0000-00000000000a');
-select test.eq(public.admin_set_name_phone(:'a_name', '0529998877'), '972529998877', 'a name with an account can get one too');
-select test.eq((select count(*) from public.member_phones() where lower(name) = lower(:'a_name')), 1::bigint,
-               'one number per name');
-select test.eq((select phone <> '972529998877' from public.member_phones() where lower(name) = lower(:'a_name')), true,
-               'the account''s own phone comes first');
-select public.admin_set_name_phone(:'a_name', '');
+select test.eq(public.admin_set_name_phone(:'c_name', ''), null::text, 'clears an account''s phone');
+select test.eq((select has_phone from public.admin_name_details() where name = :'c_name'), false, 'C has no phone now');
+-- The account takes the name: the waiting number moves into it.
+select public.admin_rename_name(:'c_name', 'עוד לא נרשם');
+select test.eq((select has_phone from public.admin_name_details() where name = 'עוד לא נרשם'), true, 'moved into the account');
+select test.eq((select added_phone from public.admin_name_details() where name = 'עוד לא נרשם'), null::text,
+               'and left the waiting list');
+select test.eq((select count(*) from public.member_phones() where name = 'עוד לא נרשם'), 1::bigint, 'one number per name');
+select test.eq(public.admin_set_name_phone('עוד לא נרשם', '0529998877'), '972529998877', 'an admin can change it in the account');
+select public.admin_rename_name('עוד לא נרשם', :'c_name');
+-- An account with its own number keeps it.
+select public.admin_set_name_phone('שם שמחכה', '0521110000');
+select public.admin_rename_name(:'c_name', 'שם שמחכה');
+select test.eq((select phone from public.member_phones() where name = 'שם שמחכה'), '972529998877', 'the account''s own number stays');
+select test.eq((select count(*) from public.admin_name_details() where added_phone is not null), 0::bigint,
+               'the waiting number is dropped');
+select public.admin_rename_name('שם שמחכה', :'c_name');
+-- A rename of a name without an account takes its number along.
+select public.admin_set_name_phone('עוד לא נרשם', '0521112244');
 select public.admin_rename_name('עוד לא נרשם', 'נרשם בשם אחר');
-select test.eq((select name from public.admin_name_phones()), 'נרשם בשם אחר', 'the number follows a rename');
+select test.eq((select name from public.admin_name_details() where added_phone is not null), 'נרשם בשם אחר',
+               'the number follows a rename');
 select test.eq(public.admin_set_name_phone('נרשם בשם אחר', ''), null::text, 'empty removes it');
-select test.eq((select count(*) from public.admin_name_phones()), 0::bigint, 'removed');
+select test.eq((select count(*) from public.admin_name_details() where added_phone is not null), 0::bigint, 'removed');
 reset role;
 
 \echo 'All rule tests passed.'

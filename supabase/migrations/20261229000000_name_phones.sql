@@ -1,6 +1,7 @@
 -- A phone for a roster name nobody has signed in with yet, added by an admin, so WhatsApp messages about swaps
--- and the guard reminders open that person's chat too. Once the name has an account, the account's own phone
--- (set by its owner) comes first; the admin's number is used only while the account has none.
+-- and the guard reminders open that person's chat too. It waits in name_phones only until the name has an
+-- account: when an approved account takes the name, the number moves into the account (unless it already has
+-- one) and leaves name_phones. So every person's number lives in one place.
 
 create table public.name_phones (
   name       text not null,
@@ -32,38 +33,76 @@ begin
 end;
 $$;
 
--- For admins: sets (or with an empty phone, removes) the phone of a roster name. Returns the stored number.
+-- For admins: sets (or with an empty phone, removes) the phone of a roster name. A name with an account gets
+-- it in the account, which its owner can change in the profile; a name without one, in name_phones.
 create function public.admin_set_name_phone(p_name text, p_phone text) returns text
 language plpgsql security definer set search_path = public as $$
 declare
   me      public.profiles := public._caller();
   v_name  text := public._clean_name(p_name);
   v_phone text := public._norm_phone(p_phone);
+  v_user  uuid;
 begin
   perform public._require_admin(me);
   if v_name is null then
     raise exception 'invalid_name';
   end if;
-  if v_phone is null then
+  select id into v_user from public.profiles
+   where status = 'approved' and public._same_name(display_name, v_name) limit 1;
+  if v_user is not null then
+    update public.profiles set phone = v_phone where id = v_user;
+  elsif v_phone is null then
     delete from public.name_phones where public._same_name(name, v_name);
   else
     insert into public.name_phones (name, phone, updated_by) values (v_name, v_phone, me.id)
     on conflict ((lower(name))) do update set phone = excluded.phone, updated_at = now(), updated_by = me.id;
   end if;
   perform public._log(me, 'admin_set_name_phone', null, null,
-                      jsonb_build_object('name', v_name, 'removed', v_phone is null));
+                      jsonb_build_object('name', v_name, 'removed', v_phone is null, 'account', v_user is not null));
   return v_phone;
 end;
 $$;
 
--- For admins: the phones added for names, to show and edit them.
-create function public.admin_name_phones() returns table (name text, phone text)
+-- An approved account taking a name (signing in and choosing it, an admin linking it, a rename or approval)
+-- takes the number waiting for that name, unless it has its own.
+create function public._take_name_phone() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare
+  v_phone text;
+begin
+  if new.display_name is not null and new.status = 'approved'
+     and (tg_op = 'INSERT' or new.display_name is distinct from old.display_name or new.status is distinct from old.status) then
+    delete from public.name_phones where public._same_name(name, new.display_name) returning phone into v_phone;
+    if v_phone is not null and new.phone is null then
+      new.phone := v_phone;
+    end if;
+  end if;
+  return new;
+end;
+$$;
+
+create trigger profiles_take_name_phone before insert or update of display_name, status on public.profiles
+for each row execute function public._take_name_phone();
+
+-- Names panel details, now with the names without an account that have a number waiting (added_phone).
+drop function public.admin_name_details();
+create function public.admin_name_details()
+returns table (name text, has_phone boolean, has_push boolean, added_phone text)
 language plpgsql stable security definer set search_path = public as $$
 begin
   if not (public._caller()).is_admin then
     raise exception 'admin_only';
   end if;
-  return query select n.name, n.phone from public.name_phones n order by 1;
+  return query
+  select p.display_name, coalesce(p.phone, '') <> '',
+         exists (select 1 from public.push_subscriptions s where s.user_id = p.id), null::text
+  from public.profiles p
+  where p.display_name is not null and p.status = 'approved'
+  union all
+  select n.name, true, false, n.phone
+  from public.name_phones n
+  where not exists (select 1 from public.profiles p
+                     where p.status = 'approved' and public._same_name(p.display_name, n.name));
 end;
 $$;
 
@@ -148,5 +187,5 @@ $$;
 
 
 revoke execute on function public._norm_phone(text), public.admin_set_name_phone(text, text),
-  public.admin_name_phones() from public, anon;
-grant execute on function public.admin_set_name_phone(text, text), public.admin_name_phones() to authenticated;
+  public._take_name_phone(), public.admin_name_details() from public, anon;
+grant execute on function public.admin_set_name_phone(text, text), public.admin_name_details() to authenticated;

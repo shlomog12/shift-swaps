@@ -1,3 +1,4 @@
+import type { NameDetail } from './api';
 import { sameName } from './hooks';
 
 /** What a roster name has set up: an account, a phone, phone notifications. */
@@ -16,16 +17,10 @@ export const SETUP_FILTERS: { id: SetupFilter; label: string }[] = [
   { id: 'no-push', label: 'בלי התראות' },
 ];
 
-/** A name's setup, from whether it was claimed, the admin's per-name details and the phones admins added. */
-export function setupOf(
-  name: string,
-  claimed: boolean,
-  details: { name: string; has_phone: boolean; has_push: boolean }[],
-  namePhones: { name: string }[] = [],
-): NameSetup {
-  const found = claimed ? details.find((d) => sameName(d.name, name)) : undefined;
-  const added = namePhones.some((p) => sameName(p.name, name));
-  return { account: claimed, phone: Boolean(found?.has_phone) || added, push: Boolean(found?.has_push) };
+/** A name's setup, from whether it was claimed and the admin's per-name details. */
+export function setupOf(name: string, claimed: boolean, details: NameDetail[]): NameSetup {
+  const found = details.find((d) => sameName(d.name, name) && (claimed || d.added_phone));
+  return { account: claimed, phone: Boolean(found?.has_phone), push: claimed && Boolean(found?.has_push) };
 }
 
 /** 972501234567 -> 050-1234567; other countries as +<number>. */

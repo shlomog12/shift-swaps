@@ -75,6 +75,15 @@ const noteArg = (note?: string) => (note?.trim() ? { p_note: note.trim() } : {})
 /** Sent only with an amount, so calls also work before the paid-swaps migration is applied. */
 const priceArg = (price?: number | null) => (price ? { p_price: price } : {});
 
+/** A roster name in the admin's names panel: what its account has set up, or a phone added for it. */
+export interface NameDetail {
+  name: string;
+  has_phone: boolean;
+  has_push: boolean;
+  /** The phone an admin added for a name without an account. */
+  added_phone?: string | null;
+}
+
 export interface GuardReminder {
   enabled: boolean;
   /** "HH:MM", Israel time. */
@@ -187,11 +196,11 @@ export const api = {
     call<GuardReminder[]>('my_guard_reminder').then((rows) => rows[0] ?? null, () => null),
   setGuardReminder: (r: GuardReminder) =>
     call('set_guard_reminder', { p_enabled: r.enabled, p_send_time: r.send_time, p_template: r.template }),
-  // Per roster name with an account: has a phone, has phone notifications. Null before that migration.
+  // Per roster name with an account: has a phone, has phone notifications; and names without an account that
+  // have a phone an admin added (added_phone). Null before that migration.
   adminNameDetails: () =>
-    call<{ name: string; has_phone: boolean; has_push: boolean }[]>('admin_name_details').catch(() => null),
-  // Phones an admin added for roster names (used while the name's account has none). Null before that migration.
-  adminNamePhones: () => call<{ name: string; phone: string }[]>('admin_name_phones').catch(() => null),
+    call<NameDetail[]>('admin_name_details').catch(() => null),
+  /** A name with an account gets the phone in the account; one without, until it has one. */
   adminSetNamePhone: (name: string, phone: string) =>
     call<string | null>('admin_set_name_phone', { p_name: name, p_phone: phone }),
   memberPhones: () => call<{ name: string; phone: string }[]>('member_phones').catch(() => []),
