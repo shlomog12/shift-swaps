@@ -1263,6 +1263,16 @@ button.danger.solid {
   gap: 0.4rem;
 }
 
+.share-bar-more {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.share-bar-actions .share-bar-spacer {
+  margin-inline-end: auto;
+}
+
 .share-bar-actions .button {
   margin-inline-end: auto;
 }

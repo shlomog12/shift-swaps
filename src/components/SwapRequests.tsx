@@ -104,6 +104,11 @@ export function offerDecisionText(shift: Shift, volunteer: string, accepted: boo
     : `היי ${volunteer}, תודה על ההתנדבות למשמרת ב־${when}. בסוף היא לא אושרה.`;
 }
 
+/** To a volunteer who was not chosen, after the shift went to someone else. */
+export function offerTakenText(shift: Shift, volunteer: string): string {
+  return `היי ${volunteer}, תודה רבה על ההתנדבות למשמרת ב־${shiftText(shift.night, shift.slot)}. בינתיים היא כבר נמסרה למישהו אחר, אז אין צורך לחכות לאישור 🙏`;
+}
+
 /** To the requester after the owner decided on a direct request. */
 export function requestDecisionText(r: SwapRequest, accepted: boolean): string {
   const when = shiftText(r.night, r.slot);

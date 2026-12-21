@@ -40,6 +40,15 @@ export interface ShareOffer {
    * and shows even when these offers were turned off.
    */
   urgent?: boolean;
+  /** More people to message from the same bar; it then stays until each was sent or it was closed. */
+  more?: ShareTarget[];
+}
+
+/** One more WhatsApp button on a share bar. */
+export interface ShareTarget {
+  label: string;
+  text: string;
+  phone?: string | null;
 }
 
 const SHARE_OFF_KEY = 'share-offers';
@@ -117,7 +126,7 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
     if (!offer.urgent && !shareOffersEnabled()) return;
     setShare(offer);
     window.clearTimeout(shareTimer.current);
-    if (!offer.urgent) shareTimer.current = window.setTimeout(() => setShare(null), SHARE_MS);
+    if (!offer.urgent && !offer.more?.length) shareTimer.current = window.setTimeout(() => setShare(null), SHARE_MS);
   }, []);
 
   const value = useMemo(
@@ -157,16 +166,20 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
           <div className={share.urgent ? 'share-bar urgent' : 'share-bar'} role={share.urgent ? 'alert' : undefined}>
             <span>{share.message}</span>
             <span className="share-bar-actions">
-              <a
-                className="button whatsapp small"
-                href={whatsappUrl(share.text, share.phone)}
-                target="_blank"
-                rel="noopener noreferrer"
-                onClick={() => setShare(null)}
-              >
-                <WhatsAppIcon />
-                {share.label}
-              </a>
+              {share.text ? (
+                <a
+                  className="button whatsapp small"
+                  href={whatsappUrl(share.text, share.phone)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => setShare(share.more?.length ? { ...share, text: '' } : null)}
+                >
+                  <WhatsAppIcon />
+                  {share.label}
+                </a>
+              ) : (
+                <span className="share-bar-spacer" />
+              )}
               {!share.urgent && (
               <button
                 className="link small"
@@ -183,6 +196,26 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
                 ✕
               </button>
             </span>
+            {share.more && share.more.length > 0 && (
+              <span className="share-bar-more">
+                {share.more.map((t) => (
+                  <a
+                    key={t.label}
+                    className="button whatsapp small"
+                    href={whatsappUrl(t.text, t.phone)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={() => {
+                      const more = share.more!.filter((m) => m !== t);
+                      setShare(more.length || share.text ? { ...share, more } : null);
+                    }}
+                  >
+                    <WhatsAppIcon />
+                    {t.label}
+                  </a>
+                ))}
+              </span>
+            )}
           </div>
         )}
       </div>

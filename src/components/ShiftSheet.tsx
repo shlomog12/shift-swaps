@@ -23,7 +23,7 @@ import {
   RequestForm,
   WhatsAppButton,
   giveText,
-  offerDecisionText,
+  offerDecisionText, offerTakenText,
   requestSentText,
   swapWantedText,
   volunteeredText,
@@ -185,11 +185,19 @@ export function ShiftSheet({ target, onClose }: { target: ShiftKey; onClose: () 
                                   `המשמרת נמסרה ל${o.volunteer}`,
                                   true,
                                   () => {
+                                    const others = pending.filter((x) => x.id !== o.id);
                                     shareOffer({
-                                      message: `אפשר לעדכן את ${o.volunteer} בוואטסאפ`,
+                                      message: others.length
+                                        ? `אפשר לעדכן את ${o.volunteer}, ולהודות לשאר המתנדבים שלא יחכו לאישור`
+                                        : `אפשר לעדכן את ${o.volunteer} בוואטסאפ`,
                                       text: offerDecisionText(s, o.volunteer, true),
                                       label: `עדכון ל${o.volunteer}`,
                                       phone: phoneOf(o.volunteer),
+                                      more: others.map((x) => ({
+                                        label: `תודה ל${x.volunteer}`,
+                                        text: offerTakenText(s, x.volunteer),
+                                        phone: phoneOf(x.volunteer),
+                                      })),
                                     });
                                     if (o.price && mine) payPrompt(o.volunteer, o.price);
                                   },
@@ -351,9 +359,9 @@ export function ShiftSheet({ target, onClose }: { target: ShiftKey; onClose: () 
                         shareOffer({
                           message:
                             ownerRegistered === false
-                              ? `${s.assignee} עוד לא באפליקציה ולא ידעו שהתנדבת, ולכן כרגע רק מנהל יכול לאשר. כדאי לשלוח הודעה עם הזמנה להצטרף`
+                              ? `${s.assignee} עוד לא באפליקציה ולא יידע שהתנדבת, ולכן כרגע רק מנהל יכול לאשר. כדאי לשלוח הודעה עם הזמנה להצטרף`
                               : notified === false
-                                ? `ל${s.assignee} אין התראות באפליקציה, ולכן לא ידעו שהתנדבת עד שייכנסו. כדאי לשלוח הודעה עם קישור לאישור`
+                                ? `ל${s.assignee} אין התראות באפליקציה, ולכן הוא לא יידע שהתנדבת עד שייכנס. כדאי לשלוח הודעה עם קישור לאישור`
                                 : `אפשר לשלוח ל${s.assignee} הודעה בוואטסאפ עם קישור לאישור`,
                           text: volunteeredText(s, note, ownerRegistered !== false),
                           label: `הודעה ל${s.assignee}`,
