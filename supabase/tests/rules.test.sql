@@ -834,17 +834,4 @@ select test.eq((select count(*) > 0 from public.admin_name_details()), true, 'ad
 select test.eq((select count(*) from public.admin_name_details() where name is null), 0::bigint, 'only named accounts');
 reset role;
 
--- ---- Whether a name gets phone notifications (yes or no, for members). ----
-reset role;
-insert into public.push_subscriptions (user_id, endpoint, p256dh, auth)
-values ('00000000-0000-0000-0000-00000000000c', 'https://push.example/c', 'k', 'a');
-set role authenticated;
-select test.as_user('00000000-0000-0000-0000-00000000000a');
-select test.eq(public.name_gets_push((select display_name from public.profiles where id = '00000000-0000-0000-0000-00000000000c')),
-               true, 'a name with a device');
-select test.eq(public.name_gets_push('מנהל'), false, 'a name without a device');
-select test.eq(public.name_gets_push('אין כזה'), false, 'a name with no account');
-reset role;
-delete from public.push_subscriptions where endpoint = 'https://push.example/c';
-
 \echo 'All rule tests passed.'

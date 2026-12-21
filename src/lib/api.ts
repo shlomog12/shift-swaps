@@ -190,8 +190,6 @@ export const api = {
   // Per roster name with an account: has a phone, has phone notifications. Null before that migration.
   adminNameDetails: () =>
     call<{ name: string; has_phone: boolean; has_push: boolean }[]>('admin_name_details').catch(() => null),
-  // Whether the person with this roster name gets phone notifications; null before that migration.
-  nameGetsPush: (name: string) => call<boolean>('name_gets_push', { p_name: name }).catch(() => null),
   memberPhones: () => call<{ name: string; phone: string }[]>('member_phones').catch(() => []),
   adminContacts: () => call<AdminContact[]>('admin_contacts'),
   myCalendarToken: () => call<string>('my_calendar_token'),

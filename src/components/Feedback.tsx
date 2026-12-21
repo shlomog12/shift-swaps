@@ -36,11 +36,6 @@ export interface ShareOffer {
   /** Straight to this person's chat (international form), when they added a phone. */
   phone?: string | null;
   /**
-   * The person will not hear of it otherwise (no phone notifications): the bar stays until closed, stands out,
-   * and shows even when these offers were turned off.
-   */
-  urgent?: boolean;
-  /**
    * Part of a swap: the other side must not miss it. Stays until sent or closed, shows even when these offers
    * were turned off, and has no "לא להציע שוב".
    */
@@ -130,7 +125,7 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const shareOffer = useCallback((offer: ShareOffer) => {
-    const sticky = offer.urgent || offer.sticky;
+    const sticky = offer.sticky;
     if (!sticky && !shareOffersEnabled()) return;
     setShare(offer);
     window.clearTimeout(shareTimer.current);
@@ -171,7 +166,7 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
           </div>
         ))}
         {share && (
-          <div className={share.urgent ? 'share-bar urgent' : 'share-bar'} role={share.urgent ? 'alert' : undefined}>
+          <div className="share-bar">
             <span>{share.message}</span>
             <span className="share-bar-actions">
               {share.text ? (
@@ -190,7 +185,7 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
               ) : (
                 <span className="share-bar-spacer" />
               )}
-              {!share.urgent && !share.sticky && (
+              {!share.sticky && (
               <button
                 className="link small"
                 onClick={() => {

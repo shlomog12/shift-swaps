@@ -3026,11 +3026,3 @@ details.past-activity h3 {
 .names-inactive p {
   margin: 0.4rem 0;
 }
-
-/* A WhatsApp offer that matters: the person will not hear of it otherwise. */
-.share-bar.urgent {
-  background: var(--swap);
-  border-color: var(--swap-border);
-  border-inline-start-width: 4px;
-  font-weight: 600;
-}
