@@ -1,9 +1,17 @@
 import { useMemo, useState } from 'react';
 import { api } from '../lib/api';
 import { formatDate, israelToday } from '../lib/dates';
-import { useAction, useQuery } from '../lib/hooks';
+import { sameName, useAction, useQuery } from '../lib/hooks';
 import { inactiveName, mergeClashes, nameStats, type NameStat } from '../lib/names';
-import { SETUP_FILTERS, matchesSetup, setupListText, setupOf, type NameSetup, type SetupFilter } from '../lib/nameSetup';
+import {
+  SETUP_FILTERS,
+  localPhone,
+  matchesSetup,
+  setupListText,
+  setupOf,
+  type NameSetup,
+  type SetupFilter,
+} from '../lib/nameSetup';
 import { loadAllShifts } from '../lib/queries';
 import { checkName } from '../lib/rosterCheck';
 import { useFeedback } from './Feedback';
@@ -18,6 +26,7 @@ export function useNameData() {
   const roster = useQuery(api.rosterNames, []);
   const shifts = useQuery(loadAllShifts, []);
   const details = useQuery(api.adminNameDetails, []);
+  const namePhones = useQuery(api.adminNamePhones, []);
   const stats = useMemo(
     () => (roster.data && shifts.data ? nameStats(roster.data, shifts.data, israelToday()) : []),
     [roster.data, shifts.data],
@@ -28,6 +37,7 @@ export function useNameData() {
     names,
     allShifts: shifts.data ?? [],
     details: details.data,
+    namePhones: namePhones.data,
     loading: (roster.loading && !roster.data) || (shifts.loading && !shifts.data),
     error: roster.error ?? shifts.error,
   };
@@ -99,10 +109,12 @@ function useRename(data: NameData) {
  * a folded group at the bottom, out of the counts.
  */
 export function NamesPanel({ data }: { data: NameData }) {
-  const { stats, names, details } = data;
+  const { stats, names, details, namePhones } = data;
   const [filter, setFilter] = useState('');
   const [setupFilter, setSetupFilter] = useState<SetupFilter>('all');
   const [editing, setEditing] = useState<{ from: string; to: string } | null>(null);
+  const [phoneEdit, setPhoneEdit] = useState<{ name: string; phone: string } | null>(null);
+  const phoneAction = useAction();
   const { busy, error, setError, rename } = useRename(data);
   const { toast } = useFeedback();
 
@@ -112,9 +124,12 @@ export function NamesPanel({ data }: { data: NameData }) {
   // What each name has set up; without the details (before that migration), no marks and no filters.
   const setups = useMemo(() => {
     const map = new Map<string, NameSetup>();
-    if (details) for (const s of stats) map.set(s.name, setupOf(s.name, s.claimed, details));
+    if (details) for (const s of stats) map.set(s.name, setupOf(s.name, s.claimed, details, namePhones ?? []));
     return map;
-  }, [stats, details]);
+  }, [stats, details, namePhones]);
+  const addedPhone = (name: string) => namePhones?.find((p) => sameName(p.name, name))?.phone ?? null;
+  // The account's own phone, set by its owner: then there is nothing for an admin to add.
+  const ownPhone = (name: string) => Boolean(details?.find((d) => sameName(d.name, name))?.has_phone);
   const counts = useMemo(
     () =>
       Object.fromEntries(
@@ -135,7 +150,27 @@ export function NamesPanel({ data }: { data: NameData }) {
 
   function edit(from: string) {
     setError(null);
+    setPhoneEdit(null);
     setEditing({ from, to: '' });
+  }
+
+  function editPhone(name: string) {
+    phoneAction.setError(null);
+    setEditing(null);
+    const current = addedPhone(name);
+    setPhoneEdit({ name, phone: current ? localPhone(current) : '' });
+  }
+
+  function savePhone(phone: string) {
+    if (!phoneEdit) return;
+    const { name } = phoneEdit;
+    phoneAction.run(
+      () => api.adminSetNamePhone(name, phone),
+      () => {
+        toast(phone.trim() ? `הטלפון של ${name} נשמר` : `הטלפון של ${name} הוסר`);
+        setPhoneEdit(null);
+      },
+    );
   }
 
   async function copyShown() {
@@ -159,7 +194,11 @@ export function NamesPanel({ data }: { data: NameData }) {
   }
 
   const row = (s: NameStat) => (
-    <li key={s.name} data-name={s.name} className={editing?.from === s.name ? 'names-editing' : undefined}>
+    <li
+      key={s.name}
+      data-name={s.name}
+      className={editing?.from === s.name || phoneEdit?.name === s.name ? 'names-editing' : undefined}
+    >
       <span className="list-main">
         <strong>
           {s.name}
@@ -171,6 +210,50 @@ export function NamesPanel({ data }: { data: NameData }) {
           {s.upcoming > 0 && ` · ${s.upcoming} מהיום והלאה`}
           {s.upcoming === 0 && s.lastNight && s.lastNight < today && ` · האחרונה ב־${formatDate(s.lastNight)}`}
         </span>
+        {addedPhone(s.name) && !ownPhone(s.name) && phoneEdit?.name !== s.name && (
+          <span className="small muted">
+            טלפון: <bdi>{localPhone(addedPhone(s.name)!)}</bdi>
+          </span>
+        )}
+        {phoneEdit?.name === s.name && (
+          <span className="names-edit">
+            <input
+              type="tel"
+              inputMode="tel"
+              autoComplete="off"
+              dir="ltr"
+              placeholder="050-1234567"
+              aria-label={`טלפון של ${s.name}`}
+              value={phoneEdit.phone}
+              onChange={(e) => setPhoneEdit({ name: s.name, phone: e.target.value })}
+              onKeyDown={(e) => e.key === 'Enter' && phoneEdit.phone.trim() && savePhone(phoneEdit.phone)}
+              autoFocus
+            />
+            <span className="small muted">
+              {s.claimed
+                ? 'ישמש להודעות וואטסאפ עד שבעל החשבון יוסיף טלפון בעצמו.'
+                : 'ישמש להודעות וואטסאפ אליו, גם לפני שהתחבר לאפליקציה.'}
+            </span>
+            {phoneAction.error && <span className="error small">{phoneAction.error}</span>}
+            <span className="row">
+              <button
+                className="primary small"
+                disabled={phoneAction.busy || !phoneEdit.phone.trim()}
+                onClick={() => savePhone(phoneEdit.phone)}
+              >
+                שמירה
+              </button>
+              {addedPhone(s.name) && (
+                <button className="small danger" disabled={phoneAction.busy} onClick={() => savePhone('')}>
+                  הסרה
+                </button>
+              )}
+              <button className="small" disabled={phoneAction.busy} onClick={() => setPhoneEdit(null)}>
+                ביטול
+              </button>
+            </span>
+          </span>
+        )}
         {editing?.from === s.name && (
           <span className="names-edit">
             <RosterNameField
@@ -199,10 +282,17 @@ export function NamesPanel({ data }: { data: NameData }) {
           </span>
         )}
       </span>
-      {editing?.from !== s.name && (
-        <button className="small" disabled={busy} onClick={() => edit(s.name)}>
-          שינוי שם / איחוד
-        </button>
+      {editing?.from !== s.name && phoneEdit?.name !== s.name && (
+        <span className="names-actions">
+          {namePhones !== null && namePhones !== undefined && !ownPhone(s.name) && (
+            <button className="small" disabled={busy || phoneAction.busy} onClick={() => editPhone(s.name)}>
+              {addedPhone(s.name) ? 'עריכת טלפון' : 'הוספת טלפון'}
+            </button>
+          )}
+          <button className="small" disabled={busy} onClick={() => edit(s.name)}>
+            שינוי שם / איחוד
+          </button>
+        </span>
       )}
     </li>
   );
@@ -211,7 +301,7 @@ export function NamesPanel({ data }: { data: NameData }) {
     <section className="card">
       <h2>שמות ברשימה{active.length > 0 ? ` (${active.length})` : ''}</h2>
       <p className="muted small">
-        כל השמות בלוח, גם של מי שעוד לא נכנס לאפליקציה. אפשר לשנות שם בכל מקום, או לאחד אותו עם שם אחר.
+        כל השמות בלוח, גם של מי שעוד לא נכנס לאפליקציה. אפשר להוסיף טלפון לשם, לשנות שם בכל מקום, או לאחד אותו עם שם אחר.
       </p>
       {data.error && <p className="error">{data.error}</p>}
       {data.loading && <SkeletonList rows={3} />}

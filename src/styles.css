@@ -1660,6 +1660,13 @@ button.icon {
   flex: 1;
 }
 
+.names-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.35rem;
+}
+
 .names-edit {
   display: flex;
   flex-direction: column;

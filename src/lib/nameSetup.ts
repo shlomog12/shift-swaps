@@ -16,14 +16,23 @@ export const SETUP_FILTERS: { id: SetupFilter; label: string }[] = [
   { id: 'no-push', label: 'בלי התראות' },
 ];
 
-/** A name's setup, from whether it was claimed and the admin's per-name details. */
+/** A name's setup, from whether it was claimed, the admin's per-name details and the phones admins added. */
 export function setupOf(
   name: string,
   claimed: boolean,
   details: { name: string; has_phone: boolean; has_push: boolean }[],
+  namePhones: { name: string }[] = [],
 ): NameSetup {
   const found = claimed ? details.find((d) => sameName(d.name, name)) : undefined;
-  return { account: claimed, phone: Boolean(found?.has_phone), push: Boolean(found?.has_push) };
+  const added = namePhones.some((p) => sameName(p.name, name));
+  return { account: claimed, phone: Boolean(found?.has_phone) || added, push: Boolean(found?.has_push) };
+}
+
+/** 972501234567 -> 050-1234567; other countries as +<number>. */
+export function localPhone(phone: string): string {
+  if (!phone.startsWith('972')) return `+${phone}`;
+  const local = `0${phone.slice(3)}`;
+  return `${local.slice(0, 3)}-${local.slice(3)}`;
 }
 
 export function matchesSetup(setup: NameSetup, filter: SetupFilter): boolean {

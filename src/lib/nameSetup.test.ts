@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { matchesSetup, setupListText, setupOf } from './nameSetup';
+import { localPhone, matchesSetup, setupListText, setupOf } from './nameSetup';
 
 const details = [
   { name: 'כהן', has_phone: true, has_push: false },
@@ -10,6 +10,11 @@ describe('setupOf', () => {
   it('reads the details of a claimed name, ignoring letter case', () => {
     expect(setupOf('כהן', true, details)).toEqual({ account: true, phone: true, push: false });
     expect(setupOf('levi', true, details)).toEqual({ account: true, phone: false, push: false });
+  });
+
+  it('counts a phone an admin added for the name, also without an account', () => {
+    expect(setupOf('דהן', false, details, [{ name: 'דהן' }])).toEqual({ account: false, phone: true, push: false });
+    expect(setupOf('levi', true, details, [{ name: 'Levi' }]).phone).toBe(true);
   });
 
   it('has nothing for a name nobody claimed', () => {
@@ -30,5 +35,12 @@ describe('matchesSetup', () => {
 describe('setupListText', () => {
   it('titles the list with the filter and count', () => {
     expect(setupListText('no-phone', ['א', 'ב'])).toBe('בלי טלפון (2):\nא\nב');
+  });
+});
+
+describe('localPhone', () => {
+  it('shows Israeli numbers the local way', () => {
+    expect(localPhone('972521112233')).toBe('052-1112233');
+    expect(localPhone('12125551234')).toBe('+12125551234');
   });
 });
