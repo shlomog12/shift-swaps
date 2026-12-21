@@ -193,6 +193,7 @@ export function ShiftSheet({ target, onClose }: { target: ShiftKey; onClose: () 
                                       text: offerDecisionText(s, o.volunteer, true),
                                       label: `עדכון ל${o.volunteer}`,
                                       phone: phoneOf(o.volunteer),
+                                      moreMessage: 'אפשר להודות לשאר המתנדבים, כדי שלא יחכו לאישור',
                                       more: others.map((x) => ({
                                         label: `תודה ל${x.volunteer}`,
                                         text: offerTakenText(s, x.volunteer),

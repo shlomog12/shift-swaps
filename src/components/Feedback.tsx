@@ -42,6 +42,8 @@ export interface ShareOffer {
   urgent?: boolean;
   /** More people to message from the same bar; it then stays until each was sent or it was closed. */
   more?: ShareTarget[];
+  /** Replaces `message` once the main button was used and only `more` is left. */
+  moreMessage?: string;
 }
 
 /** One more WhatsApp button on a share bar. */
@@ -172,7 +174,9 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
                   href={whatsappUrl(share.text, share.phone)}
                   target="_blank"
                   rel="noopener noreferrer"
-                  onClick={() => setShare(share.more?.length ? { ...share, text: '' } : null)}
+                  onClick={() =>
+                    setShare(share.more?.length ? { ...share, text: '', message: share.moreMessage ?? share.message } : null)
+                  }
                 >
                   <WhatsAppIcon />
                   {share.label}
