@@ -22,7 +22,7 @@ export function usePushNudge() {
   const { confirm, toast } = useFeedback();
 
   return useCallback(
-    /** `when` completes "התראה לטלפון ___", e.g. "כשדני יענו להתנדבות". */
+    /** `when` completes "התראה לטלפון ___", e.g. "כשדני יענה להתנדבות". */
     async (when: string) => {
       if (me.actingFor || askedRecently()) return;
       const state = await pushState().catch(() => 'unsupported' as const);

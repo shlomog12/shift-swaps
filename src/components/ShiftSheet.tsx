@@ -193,6 +193,7 @@ export function ShiftSheet({ target, onClose }: { target: ShiftKey; onClose: () 
                                       text: offerDecisionText(s, o.volunteer, true),
                                       label: `עדכון ל${o.volunteer}`,
                                       phone: phoneOf(o.volunteer),
+                                      sticky: true,
                                       moreMessage: 'אפשר להודות לשאר המתנדבים, כדי שלא יחכו לאישור',
                                       more: others.map((x) => ({
                                         label: `תודה ל${x.volunteer}`,
@@ -222,6 +223,7 @@ export function ShiftSheet({ target, onClose }: { target: ShiftKey; onClose: () 
                                       text: offerDecisionText(s, o.volunteer, false),
                                       label: `עדכון ל${o.volunteer}`,
                                       phone: phoneOf(o.volunteer),
+                                      sticky: true,
                                     }),
                                 )
                               }
@@ -353,7 +355,7 @@ export function ShiftSheet({ target, onClose }: { target: ShiftKey; onClose: () 
                       'ההתנדבות נשלחה',
                       true,
                       async (note) => {
-                        nudgePush(`כש${s.assignee} יענו להתנדבות`);
+                        nudgePush(`כש${s.assignee} יענה להתנדבות`);
                         // Without phone notifications the owner hears of it only on opening the app: say so,
                         // and keep the WhatsApp offer up until the volunteer sends or closes it.
                         const notified = ownerRegistered === false ? false : await api.nameGetsPush(s.assignee!);
@@ -368,6 +370,7 @@ export function ShiftSheet({ target, onClose }: { target: ShiftKey; onClose: () 
                           label: `הודעה ל${s.assignee}`,
                           phone: phoneOf(s.assignee),
                           urgent: notified === false,
+                          sticky: true,
                         });
                       },
                     )

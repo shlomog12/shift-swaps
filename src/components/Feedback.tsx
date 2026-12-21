@@ -40,6 +40,11 @@ export interface ShareOffer {
    * and shows even when these offers were turned off.
    */
   urgent?: boolean;
+  /**
+   * Part of a swap: the other side must not miss it. Stays until sent or closed, shows even when these offers
+   * were turned off, and has no "לא להציע שוב".
+   */
+  sticky?: boolean;
   /** More people to message from the same bar; it then stays until each was sent or it was closed. */
   more?: ShareTarget[];
   /** Replaces `message` once the main button was used and only `more` is left. */
@@ -125,10 +130,11 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const shareOffer = useCallback((offer: ShareOffer) => {
-    if (!offer.urgent && !shareOffersEnabled()) return;
+    const sticky = offer.urgent || offer.sticky;
+    if (!sticky && !shareOffersEnabled()) return;
     setShare(offer);
     window.clearTimeout(shareTimer.current);
-    if (!offer.urgent && !offer.more?.length) shareTimer.current = window.setTimeout(() => setShare(null), SHARE_MS);
+    if (!sticky && !offer.more?.length) shareTimer.current = window.setTimeout(() => setShare(null), SHARE_MS);
   }, []);
 
   const value = useMemo(
@@ -184,7 +190,7 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
               ) : (
                 <span className="share-bar-spacer" />
               )}
-              {!share.urgent && (
+              {!share.urgent && !share.sticky && (
               <button
                 className="link small"
                 onClick={() => {

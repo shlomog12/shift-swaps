@@ -211,8 +211,9 @@ export function RequestForm({
           }, registered !== false),
           label: `הודעה ל${owner}`,
           phone: phoneOf(owner),
+          sticky: true,
         });
-        nudgePush(`כש${owner} יענו להצעה`);
+        nudgePush(`כש${owner} יענה להצעה`);
         onDone();
       },
     );
@@ -288,6 +289,7 @@ export function IncomingRequest({ request: r, showShift }: { request: SwapReques
       text: requestDecisionText(r, accepted),
       label: `עדכון ל${r.requester} בוואטסאפ`,
       phone: phoneOf(r.requester),
+      sticky: true,
     });
   }
 

@@ -103,6 +103,7 @@ function QuickAccept({ shift, offer }: { shift: Shift; offer: SwapOffer | undefi
           text: offerDecisionText(shift, o.volunteer, true),
           label: `עדכון ל${o.volunteer}`,
           phone: phoneOf(o.volunteer),
+          sticky: true,
         });
         if (o.price) payPrompt(o.volunteer, o.price);
       },
