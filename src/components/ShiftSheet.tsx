@@ -343,16 +343,22 @@ export function ShiftSheet({ target, onClose }: { target: ShiftKey; onClose: () 
                       (note) => api.offerSwap(night, slot, note),
                       'ההתנדבות נשלחה',
                       true,
-                      (note) => {
+                      async (note) => {
                         nudgePush(`כש${s.assignee} יענו להתנדבות`);
+                        // Without phone notifications the owner hears of it only on opening the app: say so,
+                        // and keep the WhatsApp offer up until the volunteer sends or closes it.
+                        const notified = ownerRegistered === false ? false : await api.nameGetsPush(s.assignee!);
                         shareOffer({
                           message:
                             ownerRegistered === false
-                              ? `${s.assignee} עוד לא באפליקציה, ולכן כרגע רק מנהל יכול לאשר. אפשר לשלוח הודעה עם הזמנה להצטרף`
-                              : `אפשר לשלוח ל${s.assignee} הודעה בוואטסאפ עם קישור לאישור`,
+                              ? `${s.assignee} עוד לא באפליקציה ולא ידעו שהתנדבת, ולכן כרגע רק מנהל יכול לאשר. כדאי לשלוח הודעה עם הזמנה להצטרף`
+                              : notified === false
+                                ? `ל${s.assignee} אין התראות באפליקציה, ולכן לא ידעו שהתנדבת עד שייכנסו. כדאי לשלוח הודעה עם קישור לאישור`
+                                : `אפשר לשלוח ל${s.assignee} הודעה בוואטסאפ עם קישור לאישור`,
                           text: volunteeredText(s, note, ownerRegistered !== false),
                           label: `הודעה ל${s.assignee}`,
                           phone: phoneOf(s.assignee),
+                          urgent: notified === false,
                         });
                       },
                     )

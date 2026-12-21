@@ -35,6 +35,11 @@ export interface ShareOffer {
   label: string;
   /** Straight to this person's chat (international form), when they added a phone. */
   phone?: string | null;
+  /**
+   * The person will not hear of it otherwise (no phone notifications): the bar stays until closed, stands out,
+   * and shows even when these offers were turned off.
+   */
+  urgent?: boolean;
 }
 
 const SHARE_OFF_KEY = 'share-offers';
@@ -109,10 +114,10 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const shareOffer = useCallback((offer: ShareOffer) => {
-    if (!shareOffersEnabled()) return;
+    if (!offer.urgent && !shareOffersEnabled()) return;
     setShare(offer);
     window.clearTimeout(shareTimer.current);
-    shareTimer.current = window.setTimeout(() => setShare(null), SHARE_MS);
+    if (!offer.urgent) shareTimer.current = window.setTimeout(() => setShare(null), SHARE_MS);
   }, []);
 
   const value = useMemo(
@@ -149,7 +154,7 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
           </div>
         ))}
         {share && (
-          <div className="share-bar">
+          <div className={share.urgent ? 'share-bar urgent' : 'share-bar'} role={share.urgent ? 'alert' : undefined}>
             <span>{share.message}</span>
             <span className="share-bar-actions">
               <a
@@ -162,6 +167,7 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
                 <WhatsAppIcon />
                 {share.label}
               </a>
+              {!share.urgent && (
               <button
                 className="link small"
                 onClick={() => {
@@ -172,6 +178,7 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
               >
                 לא להציע שוב
               </button>
+              )}
               <button className="icon small-icon" aria-label="סגירה" onClick={() => setShare(null)}>
                 ✕
               </button>
