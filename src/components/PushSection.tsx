@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api } from '../lib/api';
 import { useAction, useQuery } from '../lib/hooks';
-import { disablePush, enablePush, pushState, type PushState } from '../lib/push';
+import { disablePush, enablePush, pushState, syncPush, type PushState } from '../lib/push';
 import { reminderTime } from '../lib/dates';
 import { useFeedback } from './Feedback';
 
@@ -11,6 +11,7 @@ export function PushSection() {
   const [state, setState] = useState<PushState | null>(null);
   const { busy, error, run } = useAction();
   const { toast } = useFeedback();
+  const [testSent, setTestSent] = useState(false);
 
   useEffect(() => {
     pushState().then(setState, () => setState('unsupported'));
@@ -75,7 +76,16 @@ export function PushSection() {
             <span>תזכורת בערב שלפני משמרת, בשעה {reminderTime()}</span>
           </label>
           <div className="row wrap">
-            <button className="small" disabled={busy} onClick={() => run(api.sendTestPush, () => toast('נשלחה התראת בדיקה'))}>
+            <button className="small" disabled={busy} onClick={() =>
+                run(
+                  async () => {
+                    await syncPush();
+                    await api.sendTestPush();
+                  },
+                  () => setTestSent(true),
+                )
+              }
+            >
               שליחת התראת בדיקה
             </button>
             <button
@@ -91,6 +101,21 @@ export function PushSection() {
               כיבוי במכשיר הזה
             </button>
           </div>
+          {testSent && (
+            <div className="push-help small">
+              <p>
+                <strong>נשלחה התראת בדיקה.</strong> היא אמורה להגיע תוך כמה שניות.
+              </p>
+              <p className="muted">לא הגיעה? כדאי לבדוק:</p>
+              <ul className="muted">
+                <li>בהגדרות הטלפון ← אפליקציות ← Chrome (או האפליקציה "משמרות") ← התראות: שהן מופעלות.</li>
+                <li>שמצב "נא לא להפריע" או חיסכון בסוללה לא חוסמים התראות.</li>
+                <li>
+                  אם עדיין לא: ללחוץ "כיבוי במכשיר הזה", ואז שוב "הפעלת התראות במכשיר הזה", ולשלוח בדיקה.
+                </li>
+              </ul>
+            </div>
+          )}
         </>
       )}
       {error && <p className="error">{error}</p>}

@@ -3033,3 +3033,20 @@ details.past-activity h3 {
 .names-inactive p {
   margin: 0.4rem 0;
 }
+
+/* After a test notification: what to check when it did not arrive. */
+.push-help {
+  margin-top: 0.6rem;
+  padding: 0.6rem 0.8rem;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.push-help p,
+.push-help ul {
+  margin: 0.2rem 0;
+}
+
+.push-help ul {
+  padding-inline-start: 1.1rem;
+}

@@ -6,7 +6,7 @@
 
 const VERSION = 'v2';
 const CACHE = `shift-swaps-${VERSION}`;
-const SHELL = ['./', './index.html', './manifest.webmanifest', './icon.svg', './icon-192.png'];
+const SHELL = ['./', './index.html', './manifest.webmanifest', './icon.svg', './icon-192.png', './badge-96.png'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(SHELL)).then(() => self.skipWaiting()));
@@ -80,8 +80,10 @@ self.addEventListener('push', (event) => {
   event.waitUntil(
     self.registration.showNotification(data.title || 'משמרות וחילופים', {
       body: data.body || '',
-      icon: './icon-192.png',
-      badge: './icon-192.png',
+      // The app's icon beside the message; the badge (status bar on Android) must be a white shape on
+      // transparent, or the phone shows a blank square in its place.
+      icon: new URL('icon-192.png', self.registration.scope).href,
+      badge: new URL('badge-96.png', self.registration.scope).href,
       dir: 'rtl',
       lang: 'he',
       data: { url: data.url || './' },

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Admin } from './components/Admin';
 import { api } from './lib/api';
+import { syncPush } from './lib/push';
 import { Board } from './components/Board';
 import { Calendar } from './components/Calendar';
 import { WelcomeSheet, welcomeDone } from './components/Welcome';
@@ -77,6 +78,11 @@ function ProfileGate({ userId, email }: { userId: string; email: string }) {
   const profile = useQuery(() => loadProfile(userId), [userId]);
   // An assistant asking for access to the roster (MCP sign-in): decided before anything else.
   const [authorization, setAuthorization] = useState(pendingAuthorization);
+  const approved = profile.data?.status === 'approved';
+  // Keep this device's phone notifications tied to whoever is signed in now.
+  useEffect(() => {
+    if (approved) syncPush().catch(() => undefined);
+  }, [approved, userId]);
 
   const missing = !profile.loading && !profile.error && profile.data === null;
   if ((profile.error && !profile.data) || missing) {

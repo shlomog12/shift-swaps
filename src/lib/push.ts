@@ -16,7 +16,22 @@ export async function pushState(): Promise<PushState> {
   if (Notification.permission === 'denied') return 'blocked';
   const reg = await navigator.serviceWorker.getRegistration();
   const sub = await reg?.pushManager.getSubscription();
-  return sub ? 'on' : 'off';
+  // A subscription without permission (reset in the browser's settings) shows nothing: ask again.
+  return sub && Notification.permission === 'granted' ? 'on' : 'off';
+}
+
+/**
+ * Saves this device's subscription again for the signed-in user. The server may have dropped it (the push
+ * service retired it) or hold it for another account that signed in on this device before: then the device
+ * says "on" but its notifications go nowhere, or to someone else.
+ */
+export async function syncPush(): Promise<void> {
+  if (!pushSupported() || Notification.permission !== 'granted') return;
+  const reg = await navigator.serviceWorker.getRegistration();
+  const sub = await reg?.pushManager.getSubscription();
+  if (!sub) return;
+  const json = sub.toJSON();
+  await api.savePushSubscription(sub.endpoint, json.keys?.p256dh ?? '', json.keys?.auth ?? '');
 }
 
 /** The VAPID public key, from the push-send edge function (which creates the key pair on first use). */
