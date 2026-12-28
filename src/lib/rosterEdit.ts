@@ -74,3 +74,13 @@ export function editUndoneText(draft: RosterChange[], person: string, link: stri
     .map((c) => `${formatShortDate(c.night)} ${SLOT_HOURS[c.slot]}`);
   return `היי ${person}, ביטלתי את השינוי בסידור. המשמרות חזרו למה שהיה קודם (${dates.join(', ')}).\n${link}`;
 }
+
+/** Notices of public._edit_roster: about everything that changed for the person, often several shifts. */
+export function isRosterEditNotice(title: string): boolean {
+  return title === 'המשמרות שלך השתנו' || title === 'שינוי בסידור בוטל';
+}
+
+/** Keeps the server's dates and hours ("11.1.2027 00:00-03:00") left-to-right inside Hebrew text. */
+export function ltrHours(text: string): string {
+  return text.replace(/\d{1,2}\.\d{1,2}\.\d{4} \d\d:\d\d-\d\d:\d\d/g, (when) => `\u2066${when}\u2069`);
+}

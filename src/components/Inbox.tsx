@@ -4,6 +4,7 @@ import { formatShortDate, slotTime, timeAgo } from '../lib/dates';
 import { useFocusTrap } from '../lib/focusTrap';
 import { useMe, useQuery, useRefresh } from '../lib/hooks';
 import { reminderOfUrl } from '../lib/guardReminder';
+import { isRosterEditNotice, ltrHours } from '../lib/rosterEdit';
 import { shiftOfNotice } from '../lib/share';
 import type { AppNotification } from '../lib/types';
 import { BellIcon } from './Icons';
@@ -114,16 +115,18 @@ export function InboxSheet({
               : reminder && onOpenReminder
                 ? () => onOpenReminder(reminder)
                 : undefined;
-            // Two short lines: what happened, then which shift and when. The full text only without a shift.
+            // Two short lines: what happened, then which shift and when. The full text only without a shift, or
+            // when the roster was edited: that can be about several shifts, gained and lost.
+            const full = !shift || isRosterEditNotice(n.title);
             const content = (
               <>
                 <span className="inbox-title">
                   {fresh.current.has(n.id) && <span className="inbox-dot" aria-label="חדש" />}
                   {shift ? noticeHeadline(n.title) : n.title}
                 </span>
-                {!shift && <span className="small">{n.body}</span>}
+                {full && <span className="small">{ltrHours(n.body)}</span>}
                 <span className="muted small">
-                  {shift && `${formatShortDate(shift.night)} · ${slotTime(shift.night, shift.slot)} · `}
+                  {shift && !full && `${formatShortDate(shift.night)} · ${slotTime(shift.night, shift.slot)} · `}
                   {timeAgo(n.created_at)}
                 </span>
               </>
