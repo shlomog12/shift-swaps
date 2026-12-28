@@ -287,6 +287,8 @@ code {
 
 main {
   padding-bottom: calc(5rem + env(safe-area-inset-bottom));
+  /* A month sliding in must not widen the page: phones then shift everything, the fixed bars too. */
+  overflow-x: clip;
 }
 
 .page {
@@ -3071,9 +3073,9 @@ details.past-activity h3 {
   z-index: 6;
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.4rem;
   min-height: 4.2rem;
-  padding: 0.6rem 1rem calc(0.6rem + env(safe-area-inset-bottom));
+  padding: 0.6rem 0.75rem calc(0.6rem + env(safe-area-inset-bottom));
   background: var(--card);
   border-top: 2px solid var(--holiday);
   box-shadow: 0 -4px 14px var(--shadow);
@@ -3081,6 +3083,22 @@ details.past-activity h3 {
 
 .edit-bar > span {
   flex: 1;
+  line-height: 1.25;
+}
+
+.edit-bar > button {
+  padding-inline: 0.7rem;
+}
+
+.edit-month {
+  display: flex;
+  align-items: center;
+  white-space: nowrap;
+}
+
+.edit-month button {
+  display: flex;
+  padding: 0.55rem 0.35rem;
 }
 
 .guard-hint {

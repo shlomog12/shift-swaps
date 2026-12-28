@@ -150,9 +150,12 @@ export function monthBounds(key: string): { from: string; to: string } {
   return { from, to };
 }
 
+export function monthName(key: string): string {
+  return MONTH_NAMES[Number(key.slice(5)) - 1];
+}
+
 export function monthTitle(key: string): string {
-  const [y, m] = key.split('-').map(Number);
-  return `${MONTH_NAMES[m - 1]} ${y}`;
+  return `${monthName(key)} ${key.slice(0, 4)}`;
 }
 
 export function formatDateTime(timestamp: string): string {

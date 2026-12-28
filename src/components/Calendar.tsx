@@ -294,6 +294,12 @@ export function Calendar() {
           setDraft={setDraft}
           picking={picking}
           onPicked={() => setPicking(null)}
+          month={month}
+          onStep={(delta) => {
+            step(delta);
+            // From the end of a long list, the other month starts at its beginning.
+            window.scrollTo({ top: 0 });
+          }}
           onExit={() => {
             setDraft(null);
             setPicking(null);

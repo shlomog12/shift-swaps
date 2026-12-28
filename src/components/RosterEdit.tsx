@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../lib/api';
-import { formatDate, formatShortDate, plural, slotTime } from '../lib/dates';
+import { formatDate, formatShortDate, monthName, plural, slotTime } from '../lib/dates';
 import { useFocusTrap } from '../lib/focusTrap';
 import { sameName, useAction, useMe, usePhoneOf, useQuery, useRefresh } from '../lib/hooks';
 import { loadShifts } from '../lib/queries';
@@ -9,6 +9,7 @@ import { appLink } from '../lib/share';
 import { similarNames } from '../lib/similar';
 import type { Shift } from '../lib/types';
 import { useFeedback } from './Feedback';
+import { ChevronLeftIcon, ChevronRightIcon } from './Icons';
 import { SkeletonChips } from './Skeleton';
 
 interface Props {
@@ -17,6 +18,9 @@ interface Props {
   /** The shift being changed (as it really is now), or null. */
   picking: Shift | null;
   onPicked: () => void;
+  /** The month shown, "YYYY-MM", and moving to the one before or after it. */
+  month: string;
+  onStep: (delta: 1 | -1) => void;
   /** Leaves the edit mode. */
   onExit: () => void;
 }
@@ -25,7 +29,7 @@ interface Props {
  * The edit mode of the calendar: tapping a shift asks who will do it, and the bar at the bottom saves all the
  * changes together. For swaps already agreed between people, so nobody has to approve.
  */
-export function RosterEdit({ draft, setDraft, picking, onPicked, onExit }: Props) {
+export function RosterEdit({ draft, setDraft, picking, onPicked, month, onStep, onExit }: Props) {
   const { confirm } = useFeedback();
   const [reviewing, setReviewing] = useState(false);
 
@@ -58,6 +62,15 @@ export function RosterEdit({ draft, setDraft, picking, onPicked, onExit }: Props
         <span role="status">
           {draft.length === 0 ? 'לוחצים על משמרת ובוחרים מי ישמור' : <strong>{plural(draft.length, 'שינוי אחד', 'שינויים')}</strong>}
         </span>
+        <div className="edit-month" role="group" aria-label="מעבר חודש">
+          <button className="icon" aria-label="החודש הקודם" onClick={() => onStep(-1)}>
+            <ChevronRightIcon />
+          </button>
+          {monthName(month)}
+          <button className="icon" aria-label="החודש הבא" onClick={() => onStep(1)}>
+            <ChevronLeftIcon />
+          </button>
+        </div>
         <button onClick={cancel}>{draft.length === 0 ? 'יציאה' : 'ביטול'}</button>
         {draft.length > 0 && (
           <button className="primary" onClick={() => setReviewing(true)}>
