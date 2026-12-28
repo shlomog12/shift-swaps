@@ -27,6 +27,7 @@ import { DecisionsCard, NextShiftCard } from './Summary';
 import { SkeletonGrid, SkeletonList } from './Skeleton';
 import { useFeedback } from './Feedback';
 import { RosterEdit } from './RosterEdit';
+import { WhatsNew, markNewsSeen } from './WhatsNew';
 import { ChevronLeftIcon, ChevronRightIcon, EditIcon, SearchIcon } from './Icons';
 import { MoreMenu } from './MoreMenu';
 import { dayMarks, hebrewDate, hebrewDay, hebrewMonthsBetween } from '../lib/hebrewDate';
@@ -98,6 +99,11 @@ export function Calendar() {
   const [picking, setPicking] = useState<Shift | null>(null);
   const { toast } = useFeedback();
   const editing = draft !== null;
+
+  function startEditing() {
+    markNewsSeen();
+    setDraft([]);
+  }
   const showPlan = canPlan && planView && !editing;
   const shown = useMemo(
     () => (showPlan ? (shifts.data ?? []).map(asPlanned) : withDraft(shifts.data ?? [], draft ?? [])),
@@ -164,6 +170,7 @@ export function Calendar() {
         </p>
       ) : (
         <>
+          <WhatsNew onTry={startEditing} />
           <NextShiftCard />
           <DecisionsCard />
         </>
@@ -214,7 +221,7 @@ export function Calendar() {
           <SearchIcon size={16} /> המשמרות של…
         </button>
         {!editing && !me.readOnly && (
-          <button className="chip person-search" onClick={() => setDraft([])}>
+          <button className="chip person-search" onClick={startEditing}>
             <EditIcon size={16} /> עריכת הסידור
           </button>
         )}

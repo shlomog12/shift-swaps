@@ -3121,3 +3121,18 @@ details.past-activity h3 {
   padding: 0.5rem 0;
   border-bottom: 1px solid var(--border);
 }
+
+/* Announcement of a new feature, above the calendar. */
+.whats-new {
+  margin: 0.5rem 0 0.8rem;
+  border: 2px solid var(--holiday);
+}
+
+.whats-new h2 {
+  margin-top: 0;
+}
+
+.whats-new p {
+  margin: 0 0 0.5rem;
+  line-height: 1.45;
+}
