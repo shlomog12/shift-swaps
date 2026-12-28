@@ -11,7 +11,7 @@ export interface PlanRow {
 
 /**
  * Rebuilds the original roster (what the admin planned) from the current roster and the history: walking
- * back from the newest action, it undoes every take, swap and accepted swap offer, until it reaches the
+ * back from the newest action, it undoes every take, swap, roster edit and accepted swap offer, until it reaches the
  * point where the admin set that shift (an import, building nights, deleting nights, or an admin edit that
  * was not marked as a one-off). Renames of people with their shifts, and renames and merges of roster names,
  * carry through to the result.
@@ -52,6 +52,7 @@ export function reconstructPlan(shifts: Shift[], history: AuditEntry[]): PlanRow
         if (k) undo(k, null);
         break;
       case 'swap':
+      case 'roster_edit':
         if (k) undo(k, str(d.from));
         break;
       case 'accept_swap_request':

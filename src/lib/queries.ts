@@ -155,13 +155,13 @@ export async function loadAllAudit(): Promise<AuditEntry[]> {
 }
 
 
-/** History entries that move a shift between people (swaps, accepted offers, taking an open shift). */
+/** History entries that move a shift between people (swaps, accepted offers, roster edits, taking an open shift). */
 export async function loadSwapEntries(from: string, to: string): Promise<AuditEntry[]> {
   return check(
     await supabase
       .from('audit_log')
       .select(AUDIT_COLUMNS)
-      .in('action', ['swap', 'accept_swap_request', 'take'])
+      .in('action', ['swap', 'accept_swap_request', 'take', 'roster_edit'])
       .gte('night', from)
       .lte('night', to),
   ) as unknown as AuditEntry[];

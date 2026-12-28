@@ -29,6 +29,15 @@ export function swapBalances(entries: AuditEntry[]): SwapBalance[] {
       if (r) r.open += 1;
       continue;
     }
+    if (e.action === 'roster_edit') {
+      // An undo is recorded as the opposite move, and takes back what the edit counted.
+      const [giver, taker, n] = d.undo ? [d.to, d.from, -1] : [d.from, d.to, 1];
+      const from = row(giver);
+      const to = row(taker);
+      if (from) from.given += n;
+      if (to) to[from ? 'taken' : 'open'] += n;
+      continue;
+    }
     if (e.action !== 'swap' && e.action !== 'accept_swap_request') continue;
     const from = row(d.from);
     const to = row(d.to);
@@ -40,5 +49,5 @@ export function swapBalances(entries: AuditEntry[]): SwapBalance[] {
     }
   }
   const total = (r: SwapBalance) => r.given + r.taken + r.open;
-  return [...rows.values()].sort((a, b) => total(b) - total(a) || a.name.localeCompare(b.name, 'he'));
+  return [...rows.values()].filter((r) => total(r) > 0).sort((a, b) => total(b) - total(a) || a.name.localeCompare(b.name, 'he'));
 }

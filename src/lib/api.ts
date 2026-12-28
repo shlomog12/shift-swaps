@@ -1,6 +1,7 @@
 import { supabase } from './supabase';
 import type { AdminContact, AppNotification, AdminUser, RosterName, Slot, UserStatus } from './types';
 import type { ImportRow } from './importSheet';
+import type { RosterChange } from './rosterEdit';
 
 const ERROR_MESSAGES: Record<string, string> = {
   not_signed_in: 'צריך להתחבר מחדש.',
@@ -48,6 +49,12 @@ const ERROR_MESSAGES: Record<string, string> = {
   'Could not find the function public.admin_act_as': 'צריך קודם להריץ את המיגרציה של הכניסה בשם משתמש (act_as).',
   'Could not find the function public.admin_rename_name':
     'צריך קודם להריץ את המיגרציה של שינוי שמות (20261224000000_rename_name.sql) ב־SQL Editor של Supabase.',
+  roster_changed: 'מישהו שינה בינתיים אחת מהמשמרות, ולכן כלום לא נשמר.',
+  invalid_edit: 'השינויים לא תקינים. כדאי לרענן ולנסות שוב.',
+  edit_not_found: 'השינוי לא נמצא.',
+  edit_already_undone: 'השינוי כבר בוטל.',
+  'Could not find the function public.edit_roster':
+    'צריך קודם להריץ את המיגרציה של עריכת הסידור (20261230000000_roster_edit.sql) ב־SQL Editor של Supabase.',
   last_admin: 'אי אפשר להסיר את המנהל האחרון.',
 };
 
@@ -96,6 +103,10 @@ export const api = {
   claimName: (name: string) => call('claim_name', { p_name: name }),
 
   takeShift: (night: string, slot: Slot) => call('take_shift', shiftArgs(night, slot)),
+  /** Saves changes to the roster together, without approval. Returns the edit's id, for undoing it. */
+  editRoster: (changes: RosterChange[]) =>
+    call<string>('edit_roster', { p_changes: changes.map(({ night, slot, from, to }) => ({ night, slot, from, to })) }),
+  undoRosterEdit: (edit: string) => call('undo_roster_edit', { p_edit: edit }),
   requestSwap: (night: string, slot: Slot, note?: string, price?: number | null) =>
     call('request_swap', { ...shiftArgs(night, slot), ...noteArg(note), ...priceArg(price) }),
   cancelSwapRequest: (night: string, slot: Slot) => call('cancel_swap_request', shiftArgs(night, slot)),

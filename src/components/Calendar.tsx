@@ -17,14 +17,17 @@ import {
   shiftMonth,
   slotTime,
 } from '../lib/dates';
-import { useMe, useQuery, useRoster, type Me } from '../lib/hooks';
+import { MeContext, useMe, useQuery, useRoster, type Me } from '../lib/hooks';
 import { loadShifts } from '../lib/queries';
 import type { Shift } from '../lib/types';
+import { withDraft, type RosterChange } from '../lib/rosterEdit';
 import { swipeMonthStep } from '../lib/swipe';
 import { ShiftCell, shiftClasses } from './ShiftCell';
 import { DecisionsCard, NextShiftCard } from './Summary';
 import { SkeletonGrid, SkeletonList } from './Skeleton';
-import { ChevronLeftIcon, ChevronRightIcon, SearchIcon } from './Icons';
+import { useFeedback } from './Feedback';
+import { RosterEdit } from './RosterEdit';
+import { ChevronLeftIcon, ChevronRightIcon, EditIcon, SearchIcon } from './Icons';
 import { MoreMenu } from './MoreMenu';
 import { dayMarks, hebrewDate, hebrewDay, hebrewMonthsBetween } from '../lib/hebrewDate';
 import { useHebrewDates } from '../lib/hebrewSetting';
@@ -90,8 +93,30 @@ export function Calendar() {
   const me = useMe();
   const canPlan = me.profile.is_admin && (shifts.data ?? []).some((s) => 'planned_assignee' in s);
   const [planView, setPlanView] = useState(() => sessionStorage.getItem(PLAN_VIEW_KEY) === 'on');
-  const showPlan = canPlan && planView;
-  const shown = useMemo(() => (showPlan ? (shifts.data ?? []).map(asPlanned) : shifts.data ?? []), [shifts.data, showPlan]);
+  // Editing the roster: the changes not saved yet, or null outside the edit mode.
+  const [draft, setDraft] = useState<RosterChange[] | null>(null);
+  const [picking, setPicking] = useState<Shift | null>(null);
+  const { toast } = useFeedback();
+  const editing = draft !== null;
+  const showPlan = canPlan && planView && !editing;
+  const shown = useMemo(
+    () => (showPlan ? (shifts.data ?? []).map(asPlanned) : withDraft(shifts.data ?? [], draft ?? [])),
+    [shifts.data, showPlan, draft],
+  );
+  // While editing, tapping a shift anywhere in the calendar asks who will do it instead of opening it.
+  const calendarMe = useMemo<Me>(
+    () =>
+      editing
+        ? {
+            ...me,
+            openShift: (night, slot) => {
+              if (hasStarted(night, slot)) toast('המשמרת כבר התחילה או עברה, ואי אפשר לשנות אותה', 'info');
+              else setPicking((shifts.data ?? []).find((s) => s.night === night && s.slot === slot) ?? null);
+            },
+          }
+        : me,
+    [editing, me, shifts.data, toast],
+  );
   const changedInMonth = useMemo(
     () => (showPlan ? shown.filter((s) => monthKey(s.night) === month && differsFromPlan(s)).length : 0),
     [shown, showPlan, month],
@@ -130,9 +155,19 @@ export function Calendar() {
   }
 
   return (
-    <div className="page">
-      <NextShiftCard />
-      <DecisionsCard />
+    <MeContext.Provider value={calendarMe}>
+    <div className={editing ? 'page editing' : 'page'}>
+      {editing ? (
+        <p className="plan-banner small" role="status">
+          <strong>עריכת הסידור.</strong> לחילופים שכבר סגרתם ביניכם: מסמנים את כל השינויים ושומרים פעם אחת, בלי אישור
+          מאף אחד.
+        </p>
+      ) : (
+        <>
+          <NextShiftCard />
+          <DecisionsCard />
+        </>
+      )}
 
       <div className="month-nav">
         <button className="icon" aria-label="החודש הקודם" onClick={() => step(-1)}>
@@ -167,7 +202,7 @@ export function Calendar() {
                 changeView('month');
               },
             },
-            ...(canPlan
+            ...(canPlan && !editing
               ? [
                   { label: 'השיבוץ בפועל', checked: !showPlan, onClick: () => choosePlanView(false) },
                   { label: 'הלוח המקורי (לפני חילופים)', checked: showPlan, onClick: () => choosePlanView(true) },
@@ -178,6 +213,11 @@ export function Calendar() {
         <button className="chip person-search" onClick={() => me.openPerson()}>
           <SearchIcon size={16} /> המשמרות של…
         </button>
+        {!editing && !me.readOnly && (
+          <button className="chip person-search" onClick={() => setDraft([])}>
+            <EditIcon size={16} /> עריכת הסידור
+          </button>
+        )}
         {month !== monthKey(today) && (
           <button className="link" onClick={() => goToMonth(monthKey(today))}>
             היום
@@ -248,7 +288,20 @@ export function Calendar() {
         <RosterList month={month} today={today} byNight={byNight} filter={filter} counts={counts} />
       )}
       </div>
+      {draft && (
+        <RosterEdit
+          draft={draft}
+          setDraft={setDraft}
+          picking={picking}
+          onPicked={() => setPicking(null)}
+          onExit={() => {
+            setDraft(null);
+            setPicking(null);
+          }}
+        />
+      )}
     </div>
+    </MeContext.Provider>
   );
 }
 

@@ -880,4 +880,74 @@ select test.eq(public.admin_set_name_phone('נרשם בשם אחר', ''), null::
 select test.eq((select count(*) from public.admin_name_details() where added_phone is not null), 0::bigint, 'removed');
 reset role;
 
+-- ---- Editing the roster directly: a three-way swap recorded by one of the three. ----
+insert into public.shifts (night, slot, assignee, planned_assignee) values
+  ((select f1 + 50 from test.d), 1, 'משולש א', 'משולש א'), ((select f1 + 51 from test.d), 2, 'משולש ב', 'משולש ב'),
+  ((select f1 + 52 from test.d), 1, 'משולש ג', 'משולש ג'), ((select f1 + 52 from test.d), 2, null, null);
+insert into auth.users (id, email) values
+  ('00000000-0000-0000-0000-0000000000e1', 'e1@example.com'), ('00000000-0000-0000-0000-0000000000e2', 'e2@example.com'),
+  ('00000000-0000-0000-0000-0000000000e3', 'e3@example.com'), ('00000000-0000-0000-0000-0000000000e4', 'e4@example.com');
+update public.profiles p set status = 'approved', display_name = v.name
+  from (values ('e1@example.com', 'משולש א'), ('e2@example.com', 'משולש ב'), ('e3@example.com', 'משולש ג')) v(email, name)
+ where p.email = v.email;
+delete from public.notifications;
+create function test.change(p_day integer, p_slot integer, p_from text, p_to text) returns jsonb language sql as $$
+  select jsonb_build_object('night', (select f1 + p_day from test.d), 'slot', p_slot, 'from', p_from, 'to', p_to);
+$$;
+create function test.on_shift(p_day integer, p_slot integer) returns text language sql as $$
+  select assignee from public.shifts where night = (select f1 + p_day from test.d) and slot = p_slot;
+$$;
+grant execute on all functions in schema test to authenticated;
+set role authenticated;
+select test.as_user('00000000-0000-0000-0000-0000000000e4');
+select test.expect_error('select public.edit_roster(jsonb_build_array(test.change(50, 1, ''משולש א'', ''משולש ב'')))', 'not_approved');
+-- B has an open request with a volunteer: the edit closes it.
+select test.as_user('00000000-0000-0000-0000-0000000000e2');
+select public.request_swap((select f1 + 51 from test.d), 2::smallint);
+select test.as_user('00000000-0000-0000-0000-0000000000e1');
+select public.offer_swap((select f1 + 51 from test.d), 2::smallint);
+select test.as_user('00000000-0000-0000-0000-0000000000e3');
+select test.expect_error('select public.edit_roster(''[]'')', 'invalid_edit');
+select test.expect_error('select public.edit_roster(null)', 'invalid_edit');
+select test.expect_error('select public.edit_roster(jsonb_build_array(test.change(50, 1, ''משולש א'', ''לא מוכר'')))', 'name_not_on_roster');
+select test.expect_error('select public.edit_roster(jsonb_build_array(test.change(50, 1, ''משולש א'', null)))', 'name_not_on_roster');
+select test.expect_error('select public.edit_roster(jsonb_build_array(test.change(50, 1, ''משולש א'', ''משולש א'')))', 'invalid_edit');
+select test.expect_error('select public.edit_roster(jsonb_build_array(test.change(50, 1, ''משולש א'', ''משולש ב''), test.change(50, 1, ''משולש א'', ''משולש ג'')))', 'invalid_edit');
+select test.expect_error(format('select public.edit_roster(jsonb_build_array(jsonb_build_object(''night'', %L, ''slot'', 2, ''from'', ''חסן'', ''to'', ''משולש ג'')))', (select past from test.d)), 'shift_in_past');
+-- One stale shift: nothing at all is saved.
+select test.expect_error('select public.edit_roster(jsonb_build_array(test.change(50, 1, ''משולש א'', ''משולש ב''), test.change(51, 2, ''מישהו אחר'', ''משולש ג'')))', 'roster_changed');
+select test.eq(test.on_shift(50, 1), 'משולש א', 'all or nothing');
+
+select public.edit_roster(jsonb_build_array(
+  test.change(52, 1, 'משולש ג', 'משולש א'), test.change(50, 1, 'משולש א', 'משולש ב'),
+  test.change(51, 2, 'משולש ב', 'משולש ג'))) as edit_id \gset
+select test.eq(test.on_shift(50, 1), 'משולש ב', 'first of three');
+select test.eq(test.on_shift(51, 2), 'משולש ג', 'second of three');
+select test.eq(test.on_shift(52, 1), 'משולש א', 'third of three');
+select test.eq((select swap_requested from public.shifts where night = (select f1 + 51 from test.d) and slot = 2), false, 'open request closed');
+select test.expect_error(format('select public._edit_roster(null, ''[]'', %L, false)', :'edit_id'), 'permission denied');
+reset role;
+select test.eq((select count(*) from public.shifts where planned_assignee like 'משולש%' and assignee <> planned_assignee), 3::bigint, 'the original roster stays');
+select test.eq((select count(*) from test.mail where subject = 'המשמרות שלך השתנו' and to_email = 'e1@example.com'
+                 and body like '%עכשיו שלך:%כבר לא שלך:%(עברה ל-משולש ב)%'), 1::bigint, 'one notice with both changes');
+select test.eq((select count(*) from test.mail where subject = 'המשמרות שלך השתנו'), 2::bigint, 'the editor is not told');
+select test.eq((select count(*) from test.mail where to_email = 'e1@example.com' and subject like 'בקשת החילוף בוטלה%'), 1::bigint, 'the volunteer is told');
+select test.eq((select count(*) from public.audit_log where action = 'roster_edit' and actor_name = 'משולש ג'), 3::bigint, 'in the history');
+set role authenticated;
+-- Undo: only by the editor, once, all together.
+select test.as_user('00000000-0000-0000-0000-0000000000e1');
+select test.expect_error(format('select public.undo_roster_edit(%L)', :'edit_id'), 'edit_not_found');
+select test.as_user('00000000-0000-0000-0000-0000000000e3');
+select public.undo_roster_edit(:'edit_id');
+select test.eq(test.on_shift(50, 1) || test.on_shift(51, 2) || test.on_shift(52, 1), 'משולש אמשולש במשולש ג', 'all put back');
+select test.expect_error(format('select public.undo_roster_edit(%L)', :'edit_id'), 'edit_already_undone');
+-- An open shift can be filled, and undone back to open; not once someone changed it since.
+select public.edit_roster(jsonb_build_array(test.change(52, 2, null, 'משולש א'))) as open_edit \gset
+select public.undo_roster_edit(:'open_edit');
+select test.eq(test.on_shift(52, 2), null::text, 'open again');
+select public.edit_roster(jsonb_build_array(test.change(52, 2, null, 'משולש א'))) as open_edit \gset
+select public.edit_roster(jsonb_build_array(test.change(52, 2, 'משולש א', 'משולש ב')));
+select test.expect_error(format('select public.undo_roster_edit(%L)', :'open_edit'), 'roster_changed');
+reset role;
+
 \echo 'All rule tests passed.'

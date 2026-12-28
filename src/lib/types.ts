@@ -13,6 +13,8 @@ export interface Shift {
   planned_assignee?: string | null;
   /** Only in the original-roster view, where `assignee` shows the original: who does the shift now. */
   actual?: string | null;
+  /** Only while editing the roster, on a shift changed and not saved yet: who is on it now. */
+  before?: string | null;
   updated_at: string;
 }
 

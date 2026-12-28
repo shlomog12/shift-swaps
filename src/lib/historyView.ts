@@ -9,6 +9,7 @@ const CATEGORY: Record<string, HistoryCategory> = {
   offer: 'swaps',
   withdraw_offer: 'swaps',
   swap: 'swaps',
+  roster_edit: 'swaps',
   payment_paid: 'swaps',
   payment_received: 'swaps',
   payment_not_received: 'swaps',

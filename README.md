@@ -78,6 +78,12 @@ that user, with that user's permissions. The history shows "<admin> בשם <user
 server (table `acting_as`) until the admin leaves it, and expires after 12 hours. A roster name nobody has
 claimed yet can only be viewed.
 
+**Editing the roster:** besides asking for a swap and choosing among the offers, any user can record a swap
+that was already agreed, also between other people (for example a three-way swap): **עריכת הסידור** in the
+calendar, tap each shift and choose who will do it, then save everything at once. Nobody has to approve. If one
+of the shifts changed meanwhile nothing is saved; everyone involved gets a notice, the editor is offered a
+WhatsApp message to each and an undo, and the history records it. Needs `20261230000000_roster_edit.sql`.
+
 The history is private: a user sees only the entries about them (they did it, an admin did it for them, or
 their roster name is in it). Only admins see all of it. The database enforces this.
 

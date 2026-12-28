@@ -3050,3 +3050,56 @@ details.past-activity h3 {
 .push-help ul {
   padding-inline-start: 1.1rem;
 }
+
+/* Editing the roster: shifts changed and not saved yet, and the bar that saves them (over the tab bar). */
+.day-chip.edited,
+.shift-cell.edited {
+  background: var(--holiday-bg);
+  border: 2px solid var(--holiday);
+  color: var(--holiday-text);
+  font-weight: 700;
+}
+
+.edited-badge {
+  color: var(--holiday-text);
+}
+
+.edit-bar {
+  position: fixed;
+  bottom: 0;
+  inset-inline: 0;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 4.2rem;
+  padding: 0.6rem 1rem calc(0.6rem + env(safe-area-inset-bottom));
+  background: var(--card);
+  border-top: 2px solid var(--holiday);
+  box-shadow: 0 -4px 14px var(--shadow);
+}
+
+.edit-bar > span {
+  flex: 1;
+}
+
+.guard-hint {
+  font-size: 0.85em;
+  opacity: 0.75;
+}
+
+.edit-changes {
+  list-style: none;
+  margin: 0 0 0.8rem;
+  padding: 0;
+  max-height: 50vh;
+  overflow-y: auto;
+}
+
+.edit-changes li {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--border);
+}

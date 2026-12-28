@@ -110,6 +110,13 @@ export const BellIcon = ({ size }: { size?: number }) => (
   </Icon>
 );
 
+export const EditIcon = ({ size = 18 }: { size?: number }) => (
+  <Icon size={size}>
+    <path d="M4 20h4L19 9l-4-4L4 16z" />
+    <path d="m13 7 4 4" />
+  </Icon>
+);
+
 export const SearchIcon = ({ size = 18 }: { size?: number }) => (
   <Icon size={size}>
     <circle cx="11" cy="11" r="7" />

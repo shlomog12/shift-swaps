@@ -38,6 +38,8 @@ function describe(e: AuditEntry): string {
       return `ביטול התנדבות (במקום ${text(d.requester)})`;
     case 'swap':
       return `אישור חילוף: ${text(d.from)} ← ${text(d.to)}${money(d.price)}`;
+    case 'roster_edit':
+      return `${d.undo ? 'ביטול עריכת הסידור' : 'עריכת הסידור'}: ${text(d.from)} ← ${text(d.to)}`;
     case 'payment_paid':
       return `סימון "שילמתי": ${text(d.payer)} ← ${text(d.payee)}, ₪${text(d.amount, '')}`;
     case 'payment_received':
