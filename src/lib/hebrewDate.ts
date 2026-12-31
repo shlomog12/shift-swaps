@@ -166,19 +166,21 @@ export function holidayOn(iso: string): Holiday | null {
   }
 }
 
-/** Extra marks for a date besides its holiday: the eve of a day of rest, and Shabbat or its eve. */
+/** Extra marks for a date besides its holiday: the eve of a day of rest, and Shabbat. */
 export interface DayMarks {
   holiday: Holiday | null;
   /** "ערב פסח" etc.: the day before a day of rest (yom tov or Yom Kippur), unless it is one itself. */
   eve: string | null;
-  /** Saturday is Shabbat, Friday is its eve. A night shift dated Saturday is the night of Shabbat. */
-  shabbat: 'shabbat' | 'eve' | null;
+  /**
+   * A shift dated Saturday is on the night of Shabbat. Friday is not marked as the eve of Shabbat: its
+   * shifts are before dawn, and "ערב שבת" would read as the night between Friday and Saturday.
+   */
+  shabbat: boolean;
 }
 
 export function dayMarks(iso: string): DayMarks {
   const holiday = holidayOn(iso);
   const next = holidayOn(addDays(iso, 1));
   const eve = next?.major && !holiday?.major ? `ערב ${next.name.split(' · ')[0]}` : null;
-  const weekday = dayOfWeek(iso);
-  return { holiday, eve, shabbat: weekday === SAT ? 'shabbat' : weekday === FRI ? 'eve' : null };
+  return { holiday, eve, shabbat: dayOfWeek(iso) === SAT };
 }

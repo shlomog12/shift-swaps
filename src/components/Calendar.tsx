@@ -346,7 +346,7 @@ function MonthGrid({ month, from, to, today, selected, byNight, onSelect }: Grid
         const { holiday, eve, shabbat } = dayMarks(day);
         const classes = ['day'];
         if (holiday) classes.push(holiday.major ? 'holiday major' : 'holiday');
-        if (shabbat === 'shabbat') classes.push('shabbat');
+        if (shabbat) classes.push('shabbat');
         if (monthKey(day) !== month) classes.push('other-month');
         if (day === today) classes.push('today');
         if (day === selected) classes.push('selected');

@@ -62,9 +62,9 @@ describe('eves and Shabbat', () => {
     expect(dayMarks('2026-11-20').eve).toBeNull();
   });
 
-  it('marks Shabbat and its eve', () => {
-    expect(dayMarks('2026-11-28').shabbat).toBe('shabbat'); // Saturday
-    expect(dayMarks('2026-11-27').shabbat).toBe('eve'); // Friday
-    expect(dayMarks('2026-11-29').shabbat).toBeNull();
+  it('marks Shabbat, but not the Friday before dawn', () => {
+    expect(dayMarks('2026-11-28').shabbat).toBe(true); // Saturday
+    expect(dayMarks('2026-11-27').shabbat).toBe(false); // Friday
+    expect(dayMarks('2026-11-29').shabbat).toBe(false);
   });
 });
